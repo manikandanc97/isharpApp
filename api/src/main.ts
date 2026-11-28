@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { json, urlencoded } from 'express';
 import { AppModule, ObserveInstrument } from './app.module.js';
@@ -5,6 +6,7 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { createCorsOptions } from './cors.js';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
@@ -20,6 +22,17 @@ async function bootstrap() {
     server.headersTimeout = 35_000;
   }
 
-  await app.listen(process.env.PORT ?? 3001);
+  const port = Number(process.env.PORT || 3000);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error(`Invalid PORT environment variable: ${process.env.PORT}`);
+  }
+
+  await app.listen(port, '0.0.0.0');
+  logger.log(`API listening on 0.0.0.0:${port}`);
 }
-await bootstrap();
+
+bootstrap().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`Failed to start API server: ${message}`);
+  process.exit(1);
+});

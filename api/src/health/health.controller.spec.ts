@@ -3,6 +3,20 @@ import { HealthController } from './health.controller.js';
 import { HealthService } from './health.service.js';
 
 describe('HealthController', () => {
+  it('returns liveness status without querying the database', () => {
+    const checkDatabase = vi.fn();
+    const healthService = {
+      checkDatabase,
+    } as unknown as HealthService;
+    const controller = new HealthController(healthService);
+
+    expect(controller.live()).toEqual({
+      status: 'ok',
+      api: 'up',
+    });
+    expect(checkDatabase).not.toHaveBeenCalled();
+  });
+
   it('reports the database as up when the probe succeeds', async () => {
     const healthService = {
       checkDatabase: vi.fn().mockResolvedValue(undefined),
