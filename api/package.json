@@ -7,11 +7,10 @@
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "24.x"
   },
   "scripts": {
     "build": "prisma generate && nest build",
-    "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "deploy": "nest deploy",
