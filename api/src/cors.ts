@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+
 type CorsOriginCallback = (error: Error | null, allow?: boolean) => void;
 
 export function getAllowedFrontendOrigins(
@@ -11,7 +13,12 @@ export function getAllowedFrontendOrigins(
   ]);
   const productionOrigin = env.FRONTEND_PRODUCTION_ORIGIN?.trim();
   if (productionOrigin) {
-    origins.add(parseOrigin(productionOrigin, 'FRONTEND_PRODUCTION_ORIGIN'));
+    for (const entry of productionOrigin.split(',')) {
+      const trimmed = entry.trim();
+      if (trimmed) {
+        origins.add(parseOrigin(trimmed, 'FRONTEND_PRODUCTION_ORIGIN'));
+      }
+    }
   }
   return [...origins];
 }
@@ -33,7 +40,7 @@ export function createCorsOptions(env: NodeJS.ProcessEnv = process.env) {
         callback(null, true);
         return;
       }
-      callback(new Error('Origin is not allowed by CORS'), false);
+      callback(new ForbiddenException('Origin is not allowed by CORS'), false);
     },
   };
 }

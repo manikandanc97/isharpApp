@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { joinUrl } from '@/lib/api-client';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { getRequestAccessToken } from '@/lib/server-access-token';
 import fs from 'node:fs/promises';
@@ -16,13 +17,16 @@ export async function POST(request: NextRequest) {
   try {
     const upstream = new FormData();
     upstream.set('file', file);
-    const response = await fetch(`${getNestApiBaseUrl()}/api/admin/question-media`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: upstream,
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    });
+    const response = await fetch(
+      joinUrl(getNestApiBaseUrl(), '/api/admin/question-media'),
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: upstream,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20_000),
+      },
+    );
     if (response.ok) {
       const payload = await response.json();
       if (payload?.url) {

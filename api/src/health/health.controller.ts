@@ -1,4 +1,9 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { HealthService } from './health.service.js';
 
 type HealthResponse = {
@@ -14,6 +19,8 @@ type LivenessResponse = {
 
 @Controller('api/health')
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
+
   constructor(private readonly healthService: HealthService) {}
 
   @Get('live')
@@ -34,7 +41,14 @@ export class HealthController {
         api: 'up',
         database: 'up',
       };
-    } catch {
+    } catch (error) {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : 'UNKNOWN';
+      const message =
+        error instanceof Error ? error.message : 'Database health check failed';
+      this.logger.error(`Database health check failed (${code}): ${message}`);
       throw new ServiceUnavailableException({
         status: 'error',
         api: 'up',

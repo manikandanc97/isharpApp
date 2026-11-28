@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { joinUrl } from '@/lib/api-client';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 
 const DEMO_SESSION_COOKIE = 'isharp_demo_session';
@@ -8,7 +9,6 @@ export async function proxyDemoRequest(
   upstreamPath: string,
   methodOverride?: string,
 ) {
-  const baseUrl = getNestApiBaseUrl();
   const method = methodOverride ?? request.method;
   const sessionToken = request.cookies.get(DEMO_SESSION_COOKIE)?.value;
 
@@ -31,11 +31,13 @@ export async function proxyDemoRequest(
   }
 
   try {
-    const upstreamRes = await fetch(`${baseUrl}${upstreamPath}`, {
+    const baseUrl = getNestApiBaseUrl();
+    const upstreamRes = await fetch(joinUrl(baseUrl, upstreamPath), {
       method,
       headers,
       body,
       cache: 'no-store',
+      signal: AbortSignal.timeout(20_000),
     });
 
     const data = await upstreamRes.json().catch(() => ({}));

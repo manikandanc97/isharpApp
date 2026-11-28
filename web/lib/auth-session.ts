@@ -26,9 +26,9 @@ export type AuthenticatedSession = {
   } | null;
 };
 
-// The session route may make two 10-second attempts while the API wakes from a
-// cold start. Keep the browser timeout slightly above that retry window.
-const frontendApi = createApiClient({ baseUrl: '', defaultTimeoutMs: 25_000 });
+// The session/complete-login routes may make two 20-second attempts while
+// Render wakes from a cold start. Keep the browser timeout above that window.
+const frontendApi = createApiClient({ baseUrl: '', defaultTimeoutMs: 45_000 });
 
 export function getAuthenticatedSession(accessToken: string) {
   return frontendApi.request<AuthenticatedSession>('/api/session', {

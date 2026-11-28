@@ -28,6 +28,20 @@ describe('CORS configuration', () => {
     ).rejects.toThrow('not allowed');
   });
 
+  it('supports comma-separated production origins', () => {
+    expect(
+      getAllowedFrontendOrigins({
+        FRONTEND_LOCAL_ORIGIN: 'http://localhost:3000',
+        FRONTEND_PRODUCTION_ORIGIN:
+          'https://isharp-app.vercel.app, https://preview.isharp-app.vercel.app',
+      }),
+    ).toEqual([
+      'http://localhost:3000',
+      'https://isharp-app.vercel.app',
+      'https://preview.isharp-app.vercel.app',
+    ]);
+  });
+
   it('rejects malformed production origins at startup', () => {
     expect(() =>
       createCorsOptions({

@@ -30,29 +30,21 @@ export function getNestApiBaseUrl(): string {
   const apiBaseUrl = process.env.API_BASE_URL?.trim();
   const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
 
-  // In production, strictly reject localhost and use the remote production URL
   if (isProduction) {
-    if (publicApiUrl && !isLocalhost(publicApiUrl)) {
-      if (!apiBaseUrl || isLocalhost(apiBaseUrl)) {
-        return publicApiUrl.replace(/\/+$/, '');
-      }
-    }
-    if (apiBaseUrl && !isLocalhost(apiBaseUrl)) {
-      return apiBaseUrl.replace(/\/+$/, '');
-    }
-  }
-
-  // Development / local or explicit configuration
-  const selected = apiBaseUrl || publicApiUrl;
-  if (!selected) {
-    if (!isProduction) {
-      return 'http://localhost:3001';
+    // Prefer server-only API_BASE_URL, then NEXT_PUBLIC_API_URL; never allow localhost in production.
+    const candidates = [apiBaseUrl, publicApiUrl].filter(
+      (value): value is string =>
+        typeof value === 'string' && value.length > 0 && !isLocalhost(value),
+    );
+    if (candidates.length > 0) {
+      return candidates[0].replace(/\/+$/, '');
     }
     throw new Error(
-      'Neither API_BASE_URL nor NEXT_PUBLIC_API_URL is configured for production',
+      'API_BASE_URL (or NEXT_PUBLIC_API_URL) must be configured to a non-localhost URL in production',
     );
   }
 
+  const selected = apiBaseUrl || publicApiUrl || 'http://localhost:3001';
   return selected.replace(/\/+$/, '');
 }
 
@@ -61,7 +53,6 @@ export function getNestApiBaseUrl(): string {
  */
 export function getNestApiClient(options?: { timeoutMs?: number }) {
   const baseUrl = getNestApiBaseUrl();
-  console.log('[getNestApiClient] Using Base URL:', baseUrl);
   return createApiClient({
     baseUrl,
     defaultTimeoutMs: options?.timeoutMs ?? 15_000,

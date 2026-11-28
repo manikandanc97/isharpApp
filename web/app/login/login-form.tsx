@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { AuthLoginForm } from "@/components/shared/auth/auth-login-form";
+import { ApiClientError } from "@/lib/api-client";
 import { getLoginErrorMessage } from "@/lib/auth-error";
 import { completeLoginSession } from "@/lib/auth-session";
 import { createClient } from "@/lib/supabase/client";
@@ -100,8 +101,28 @@ export function LoginForm({
       );
       router.replace(destination);
       router.refresh();
-    } catch {
-      setAuthError("Unable to reach the login service. Check your connection.");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        if (err.status === 401) {
+          setAuthError("Your session could not be verified. Please sign in again.");
+        } else if (err.status === 403) {
+          setAuthError("This account is not authorized to sign in.");
+        } else if (err.status === 409) {
+          setAuthError(err.message || "Account profile conflict. Please contact support.");
+        } else if (err.status === 429) {
+          setAuthError("Too many sign-in attempts. Please wait a minute and try again.");
+        } else if (err.status === 408 || err.status === 504) {
+          setAuthError("The login request timed out. Please try again.");
+        } else if (err.status === 502 || err.status === 503) {
+          setAuthError("The authorization service is temporarily unavailable. Please try again.");
+        } else if (err.status >= 500) {
+          setAuthError("An unexpected server error occurred. Please try again.");
+        } else {
+          setAuthError(err.message || "Unable to complete sign-in. Please try again.");
+        }
+      } else {
+        setAuthError("Unable to reach the login service. Check your connection.");
+      }
     } finally {
       setIsSubmitting(false);
     }

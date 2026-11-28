@@ -1,4 +1,4 @@
-import { ApiClientError } from '@/lib/api-client';
+import { authProxyErrorResponse } from '@/lib/api-proxy-response';
 import { getLoginErrorMessage } from '@/lib/auth-error';
 import type { AuthenticatedSession } from '@/lib/auth-session';
 import { retryTransientAuth } from '@/lib/auth-verification';
@@ -90,23 +90,8 @@ export async function POST(request: Request) {
         ),
       );
     } catch (nestErr) {
-      console.error('[AdminLogin] NestApiClient request to /api/auth/me failed:', nestErr);
       await supabase.auth.signOut();
-      const status =
-        nestErr instanceof ApiClientError && [401, 403].includes(nestErr.status)
-          ? nestErr.status
-          : 503;
-      return Response.json(
-        {
-          message:
-            status === 401
-              ? 'Your session could not be verified. Please sign in again.'
-              : status === 403
-                ? 'This account is not authorized.'
-                : 'The authorization service is temporarily unavailable. Please try again.',
-        },
-        { status, headers: { 'Cache-Control': 'no-store, private' } },
-      );
+      return authProxyErrorResponse(nestErr, 'AdminLogin');
     }
 
     const isSuperadmin = session.roles.includes('SUPERADMIN');

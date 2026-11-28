@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { ApiClientError } from '@/lib/api-client';
+import { authProxyErrorResponse } from '@/lib/api-proxy-response';
 import { resolvePostAuthDestination } from '@/lib/auth-redirect';
 import {
   clearAuthRedirectCookies,
@@ -46,21 +46,6 @@ export async function POST(request: NextRequest) {
     clearAuthRedirectCookies(response, isSecureCookieContext(request));
     return response;
   } catch (error) {
-    const status =
-      error instanceof ApiClientError && [401, 403].includes(error.status)
-        ? error.status
-        : 503;
-    return NextResponse.json(
-      {
-        message:
-          status === 401
-            ? 'Session has expired. Please sign in again.'
-            : status === 403
-              ? 'Session is not authorized'
-              : 'Authentication service is unavailable',
-        code: status === 401 ? 'SESSION_EXPIRED' : undefined,
-      },
-      { status, headers: { 'Cache-Control': 'no-store, private' } },
-    );
+    return authProxyErrorResponse(error, 'CompleteLogin');
   }
 }

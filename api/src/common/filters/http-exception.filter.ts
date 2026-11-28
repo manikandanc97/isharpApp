@@ -11,6 +11,42 @@ import {
 interface PrismaLikeError {
   code?: string;
   message?: string;
+  cause?: { code?: string };
+  meta?: { driverAdapterError?: { cause?: { kind?: string } } };
+}
+
+const DB_CONNECTIVITY_CODES = new Set([
+  'P1001',
+  'P1002',
+  'P1017',
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'ECONNRESET',
+  '57P01',
+  '57P02',
+  '57P03',
+]);
+
+function getConnectivityErrorCode(exception: unknown): string | undefined {
+  if (!exception || typeof exception !== 'object') return undefined;
+  const err = exception as PrismaLikeError;
+  if (err.code && DB_CONNECTIVITY_CODES.has(err.code)) return err.code;
+  if (err.cause?.code && DB_CONNECTIVITY_CODES.has(err.cause.code)) {
+    return err.cause.code;
+  }
+  const adapterKind = err.meta?.driverAdapterError?.cause?.kind;
+  if (adapterKind === 'ConnectionClosed') return adapterKind;
+  if (
+    typeof err.message === 'string' &&
+    (err.message.includes('Connection terminated unexpectedly') ||
+      err.message.includes('Server has closed the connection'))
+  ) {
+    return 'CONNECTION_TERMINATED';
+  }
+  return undefined;
 }
 
 @Catch()
@@ -77,9 +113,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
-    if (code === 'P1001' || code === 'P1002' || code === 'P1017') {
+    const connectivityCode = getConnectivityErrorCode(exception);
+    if (connectivityCode) {
       this.logger.error(
-        `[reqId=${requestId}] Database connectivity error (${code}) on ${request?.method ?? 'UNKNOWN'} ${request?.url ?? ''}`,
+        `[reqId=${requestId}] Database connectivity error (${connectivityCode}) on ${request?.method ?? 'UNKNOWN'} ${request?.url ?? ''}`,
       );
       response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
         statusCode: HttpStatus.SERVICE_UNAVAILABLE,

@@ -110,6 +110,10 @@ export function AdminLoginForm({
             setAuthError("This account does not have administrator access.");
           } else if (sessionError.status === 401) {
             setAuthError("Your session could not be verified. Please sign in again.");
+          } else if (sessionError.status === 409) {
+            setAuthError(
+              sessionError.message || "Account profile conflict. Please contact support.",
+            );
           } else if (sessionError.status === 429) {
             setAuthError("Too many sign-in attempts. Please wait a minute and try again.");
           } else if (
@@ -118,11 +122,18 @@ export function AdminLoginForm({
             sessionError.message.toLowerCase().includes("network")
           ) {
             setAuthError("Cannot connect to the server. Please check your connection.");
-          } else if (sessionError.status === 408) {
+          } else if (sessionError.status === 408 || sessionError.status === 504) {
             setAuthError("The authorization request timed out. Please try again.");
-          } else {
+          } else if (sessionError.status === 502 || sessionError.status === 503) {
             setAuthError(
               "The authorization service is temporarily unavailable. Please try again.",
+            );
+          } else if (sessionError.status >= 500) {
+            setAuthError("An unexpected server error occurred. Please try again.");
+          } else {
+            setAuthError(
+              sessionError.message ||
+                "The authorization service is temporarily unavailable. Please try again.",
             );
           }
         } else {

@@ -16,7 +16,7 @@ export async function getServerAuthenticatedSession(): Promise<AuthenticatedSess
     const accessToken = error ? null : data.session?.access_token;
     if (!accessToken) return null;
 
-    return await getNestApiClient({ timeoutMs: 4_000 }).request<AuthenticatedSession>(
+    return await getNestApiClient({ timeoutMs: 10_000 }).request<AuthenticatedSession>(
       "/api/auth/me",
       { accessToken, cache: "no-store" },
     );

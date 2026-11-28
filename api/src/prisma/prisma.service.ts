@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool, type PoolConfig } from 'pg';
@@ -14,6 +14,9 @@ export function normalizeDatabaseConnectionString(connectionString: string) {
   // pg-connection-string v2 treats `require` as `verify-full`, while Supabase's
   // shared pooler uses its private CA. Opt into standard libpq `require`
   // semantics: TLS remains mandatory without the misleading strict-CA error.
+  if (isSupabase && !url.searchParams.has('sslmode')) {
+    url.searchParams.set('sslmode', 'require');
+  }
   if (
     isSupabase &&
     url.searchParams.get('sslmode') === 'require' &&
@@ -108,6 +111,7 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
+  private readonly logger = new Logger(PrismaService.name);
   private readonly pool: Pool;
 
   constructor(configService?: ConfigService) {
@@ -135,9 +139,16 @@ export class PrismaService
   async onModuleInit(): Promise<void> {
     try {
       await this.$connect();
-    } catch {
+    } catch (error) {
       // Keep the API available so its health endpoint can report the outage.
       // Prisma will retry the connection when the next query is made.
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : 'UNKNOWN';
+      const message =
+        error instanceof Error ? error.message : 'Database connection failed';
+      this.logger.warn(`Initial database connection failed (${code}): ${message}`);
     }
   }
 
