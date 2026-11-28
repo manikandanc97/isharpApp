@@ -33,16 +33,6 @@ export type Question = {
   chapter: { title: string } | null;
 };
 
-export type MockTest = {
-  id: string;
-  code: string;
-  title: string;
-  durationMinutes: number;
-  totalMarks: number;
-  status: string;
-  _count: { questions: number };
-};
-
 export type Draft = {
   externalId: string;
   courseCode: string;

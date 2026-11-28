@@ -2,51 +2,9 @@
 
 import { Upload } from "lucide-react";
 import { api } from "@/components/admin/admin-api";
-import type { Question } from "./types";
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return api<T>(path, init);
-}
-
-export function shuffleQuestions(items: Question[]) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
-
-export function buildBalancedAutoSelection(questions: Question[], requested: number) {
-  const target = Math.min(Math.max(requested, 1), 200, questions.length);
-  const subjectPlan = [
-    { code: "PHYSICS", count: Math.floor(target * 0.25) },
-    { code: "CHEMISTRY", count: Math.floor(target * 0.25) },
-    { code: "BIOLOGY", count: target - Math.floor(target * 0.25) * 2 },
-  ];
-  const picked: Question[] = [];
-  const pickedIds = new Set<string>();
-
-  subjectPlan.forEach(({ code, count }) => {
-    shuffleQuestions(
-      questions.filter((question) => question.courseSubject.subject.code === code),
-    )
-      .slice(0, count)
-      .forEach((question) => {
-        picked.push(question);
-        pickedIds.add(question.id);
-      });
-  });
-
-  if (picked.length < target) {
-    shuffleQuestions(
-      questions.filter((question) => !pickedIds.has(question.id)),
-    )
-      .slice(0, target - picked.length)
-      .forEach((question) => picked.push(question));
-  }
-
-  return picked.map((question) => question.id);
 }
 
 export function Field({
