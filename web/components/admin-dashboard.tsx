@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { CoursesSection } from "@/components/admin/courses-section";
 import { OverviewSection } from "@/components/admin/overview-section";
+import { StudentAccessDialog } from "@/components/admin/student-access-dialog";
 import { StudentsSection } from "@/components/admin/students-section";
 import { AdminWorkspaceContentSkeleton } from "@/components/skeletons/admin-layout-skeleton";
 import type { AdminDashboardSection } from "@/components/admin/admin-types";
@@ -66,6 +67,7 @@ export function AdminSectionView({
   const {
     session,
     loading,
+    sectionLoading,
     setError,
     overview,
     users,
@@ -77,11 +79,14 @@ export function AdminSectionView({
     showNotice,
     setUserActive,
     manageStudentAccess,
+    accessDialogUser,
+    closeAccessDialog,
+    executeManageStudentAccess,
     createCourse,
     toggleCourse,
   } = useAdminDashboardContext();
 
-  if (loading) {
+  if (loading || sectionLoading) {
     return <AdminWorkspaceContentSkeleton section={section} />;
   }
 
@@ -89,8 +94,6 @@ export function AdminSectionView({
     return overview ? (
       <OverviewSection
         overview={overview}
-        users={users}
-        courses={courses}
         onNavigate={navigateToSection}
       />
     ) : null;
@@ -124,6 +127,11 @@ export function AdminSectionView({
           onConverted={() => void loadAll(true)}
           onNotice={showNotice}
           onError={setError}
+        />
+        <StudentAccessDialog
+          user={accessDialogUser}
+          onClose={closeAccessDialog}
+          onConfirm={executeManageStudentAccess}
         />
       </div>
     );

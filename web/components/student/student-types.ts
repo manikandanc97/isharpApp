@@ -42,6 +42,9 @@ export type StudentPortalData = {
     description: string | null;
     durationMinutes: number;
     totalMarks: number;
+    hasNegativeMarking?: boolean;
+    correctMarks?: number;
+    negativeMarks?: number;
     instructionsEn: string | null;
     instructionsTa: string | null;
     scheduledAt: string | null;
@@ -91,6 +94,30 @@ export type StudentPortalData = {
     course: { id: string; code: string; title: string };
     subject: { id: string; code: string; name: string };
   }>;
+  analytics?: {
+    totalAttempts: number;
+    releasedResultsCount: number;
+    withheldResultsCount: number;
+    averageScore: number;
+    averagePercentage: number;
+    highestScore: number;
+    overallAccuracy: number;
+    subjectPerformance: {
+      physics: { averageScore: number; attempts: number };
+      chemistry: { averageScore: number; attempts: number };
+      biology: { averageScore: number; attempts: number };
+    };
+    recentResults: Array<{
+      attemptId: string;
+      testTitle: string;
+      testCode: string;
+      score: number;
+      maxMarks: number;
+      percentage: number;
+      accuracy: number;
+      calculatedAt: string;
+    }>;
+  };
   generatedAt: string;
 };
 

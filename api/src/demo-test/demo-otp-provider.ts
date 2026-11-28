@@ -35,7 +35,16 @@ function parsePositiveInt(raw: string | undefined, fallback: number, min: number
 
 export function resolveDemoOtpRuntimeConfig(): DemoOtpRuntimeConfig {
   const isProduction = process.env.NODE_ENV === 'production';
-  const rawProvider = (process.env.DEMO_OTP_PROVIDER ?? (isProduction ? '' : 'mock'))
+  const isDeployedEnvironment =
+    isProduction ||
+    Boolean(process.env.VERCEL_ENV) ||
+    Boolean(process.env.RAILWAY_ENVIRONMENT) ||
+    Boolean(process.env.RENDER) ||
+    Boolean(process.env.FLY_APP_NAME);
+  const rawProvider = (
+    process.env.DEMO_OTP_PROVIDER ??
+    (process.env.NODE_ENV === 'test' ? 'mock' : '')
+  )
     .trim()
     .toLowerCase();
 
@@ -57,14 +66,13 @@ export function resolveDemoOtpRuntimeConfig(): DemoOtpRuntimeConfig {
     24 * 60 * 60,
   );
 
-  // Security requirement: disable mock OTP provider in public production environments.
-  // If no real SMS provider is configured in production, fail securely.
-  const isMockMode = !isProduction && rawProvider === 'mock';
+  // Security requirement: disable mock OTP provider in production, staging, and public preview deployments.
+  const isMockMode = !isDeployedEnvironment && rawProvider === 'mock';
   const isAvailable = isMockMode; // Future real SMS providers (e.g. 'msg91', 'twilio') will be enabled here.
 
   return {
     providerName: rawProvider || 'none',
-    isProduction,
+    isProduction: isDeployedEnvironment,
     isMockMode,
     isAvailable,
     mockOtp,

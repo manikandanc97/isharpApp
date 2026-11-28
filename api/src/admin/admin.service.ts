@@ -18,6 +18,16 @@ import {
   deleteInternalStudentRecord,
   updateInternalStudentRecord,
 } from './admin-roster.helper.js';
+import {
+  createAdminRoleRecord,
+  deleteAdminRoleRecord,
+  getAdminResultsOverview,
+  getSystemSettingsRecord,
+  listAdminAuditLogs,
+  listAdminRolesRecord,
+  updateAdminRoleRecord,
+  updateSystemSettingsRecord,
+} from './admin-system.helper.js';
 
 const userSelect = {
   id: true,
@@ -131,43 +141,76 @@ export class AdminService {
     };
   }
 
-  async listUsers(query?: string) {
+  async listUsers(
+    query?: string,
+    pagination?: { page: number; limit: number },
+  ) {
     const normalized = query?.trim().slice(0, 100);
-    const users = await this.prisma.userProfile.findMany({
-      where: {
-        userRoles: studentAccountRoleFilter,
-        ...(normalized
-          ? {
-              OR: [
-                { displayName: { contains: normalized, mode: 'insensitive' } },
-                { email: { contains: normalized, mode: 'insensitive' } },
-                { phone: { contains: normalized, mode: 'insensitive' } },
-                {
-                  institutionMembership: {
-                    is: {
-                      studentId: { contains: normalized, mode: 'insensitive' },
-                    },
+    const where = {
+      userRoles: studentAccountRoleFilter,
+      ...(normalized
+        ? {
+            OR: [
+              { displayName: { contains: normalized, mode: 'insensitive' as const } },
+              { email: { contains: normalized, mode: 'insensitive' as const } },
+              { phone: { contains: normalized, mode: 'insensitive' as const } },
+              {
+                institutionMembership: {
+                  is: {
+                    studentId: { contains: normalized, mode: 'insensitive' as const },
                   },
                 },
-                {
-                  institutionMembership: {
-                    is: {
-                      studentIdHistory: {
-                        some: {
-                          studentCode: {
-                            contains: normalized,
-                            mode: 'insensitive',
-                          },
+              },
+              {
+                institutionMembership: {
+                  is: {
+                    studentIdHistory: {
+                      some: {
+                        studentCode: {
+                          contains: normalized,
+                          mode: 'insensitive' as const,
                         },
                       },
                     },
                   },
                 },
-              ],
-            }
-          : {}),
-      },
-      orderBy: { createdAt: 'desc' },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const orderBy = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
+
+    if (pagination) {
+      const page = Math.max(1, pagination.page);
+      const limit = Math.min(100, Math.max(1, pagination.limit));
+      const skip = (page - 1) * limit;
+      const [total, users] = await Promise.all([
+        this.prisma.userProfile.count({ where }),
+        this.prisma.userProfile.findMany({
+          where,
+          orderBy,
+          skip,
+          take: limit,
+          select: userSelect,
+        }),
+      ]);
+      return {
+        items: users.map(({ userRoles, ...user }) => ({
+          ...user,
+          roles: userRoles.map(({ role }) => role.name),
+        })),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+
+    const users = await this.prisma.userProfile.findMany({
+      where,
+      orderBy,
       take: 100,
       select: userSelect,
     });
@@ -178,19 +221,65 @@ export class AdminService {
     }));
   }
 
-  listInternalStudents() {
+  async listInternalStudents(options?: {
+    query?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const normalized = options?.query?.trim().slice(0, 100);
+    const where = normalized
+      ? {
+          OR: [
+            { studentId: { contains: normalized, mode: 'insensitive' as const } },
+            { fullName: { contains: normalized, mode: 'insensitive' as const } },
+            { email: { contains: normalized, mode: 'insensitive' as const } },
+          ],
+        }
+      : undefined;
+    const select = {
+      id: true,
+      studentId: true,
+      fullName: true,
+      email: true,
+      authUserId: true,
+      isActive: true,
+      createdAt: true,
+      updatedAt: true,
+    };
+    const orderBy = [
+      { isActive: 'desc' as const },
+      { fullName: 'asc' as const },
+      { id: 'asc' as const },
+    ];
+
+    if (options?.page !== undefined || options?.limit !== undefined) {
+      const page = Math.max(1, options.page ?? 1);
+      const limit = Math.min(100, Math.max(1, options.limit ?? 50));
+      const skip = (page - 1) * limit;
+      const [total, items] = await Promise.all([
+        this.prisma.trustedInstitutionStudent.count({ where }),
+        this.prisma.trustedInstitutionStudent.findMany({
+          where,
+          orderBy,
+          skip,
+          take: limit,
+          select,
+        }),
+      ]);
+      return {
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+
     return this.prisma.trustedInstitutionStudent.findMany({
-      orderBy: [{ isActive: 'desc' }, { fullName: 'asc' }],
-      select: {
-        id: true,
-        studentId: true,
-        fullName: true,
-        email: true,
-        authUserId: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      where,
+      orderBy,
+      take: 200,
+      select,
     });
   }
 
@@ -350,5 +439,45 @@ export class AdminService {
     this.invalidateCatalogCache();
     this.invalidateOverviewCache();
     return updated;
+  }
+
+  getResultsOverview(pagination?: { page: number; limit: number }) {
+    return getAdminResultsOverview(this.prisma, pagination);
+  }
+
+  getSystemSettings() {
+    return getSystemSettingsRecord(this.prisma);
+  }
+
+  updateSystemSettings(actor: AuthUser, body: unknown, ipAddress?: string) {
+    return updateSystemSettingsRecord(this.prisma, actor, body, ipAddress);
+  }
+
+  listRoles() {
+    return listAdminRolesRecord(this.prisma);
+  }
+
+  createRole(actor: AuthUser, body: unknown, ipAddress?: string) {
+    return createAdminRoleRecord(this.prisma, actor, body, ipAddress);
+  }
+
+  updateRole(
+    actor: AuthUser,
+    roleId: string,
+    body: unknown,
+    ipAddress?: string,
+  ) {
+    return updateAdminRoleRecord(this.prisma, actor, roleId, body, ipAddress);
+  }
+
+  deleteRole(actor: AuthUser, roleId: string, ipAddress?: string) {
+    return deleteAdminRoleRecord(this.prisma, actor, roleId, ipAddress);
+  }
+
+  listAuditLogs(
+    moduleFilter?: string,
+    pagination?: { page: number; limit: number },
+  ) {
+    return listAdminAuditLogs(this.prisma, moduleFilter, pagination);
   }
 }

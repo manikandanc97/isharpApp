@@ -17,6 +17,10 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/auth-user.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
+import {
+  optionalUuid,
+  parsePaginationQuery,
+} from '../common/utils/request-validation.util.js';
 import { QuestionBankService } from './question-bank.service.js';
 
 @Controller('api/admin')
@@ -33,13 +37,17 @@ export class QuestionBankController {
     @Query('difficulty') difficulty?: string,
     @Query('chapterId') chapterId?: string,
   ) {
+    const pagination =
+      page !== undefined || limit !== undefined
+        ? parsePaginationQuery(page, limit, 50, 250)
+        : undefined;
     return this.bank.listQuestions({
       query,
-      page: page ? parseInt(page, 10) : undefined,
-      limit: limit ? parseInt(limit, 10) : undefined,
+      page: pagination?.page,
+      limit: pagination?.limit,
       subjectCode: subject,
       difficulty,
-      chapterId,
+      chapterId: optionalUuid(chapterId, 'chapterId'),
     });
   }
   @Post('questions') createQuestion(

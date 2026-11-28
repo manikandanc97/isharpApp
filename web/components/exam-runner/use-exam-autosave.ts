@@ -18,6 +18,7 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
   const seqRef = useRef<Map<string, number>>(new Map());
   // Pending queue for retry when offline
   const retryQueueRef = useRef<Map<string, StudentAnswerState>>(new Map());
+  const inFlightCountRef = useRef<number>(0);
   const isOnlineRef = useRef<boolean>(typeof navigator !== "undefined" ? navigator.onLine : true);
 
   const saveAnswer = useCallback(
@@ -34,6 +35,7 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
 
       setSaveStatus("saving");
       setSaveError(null);
+      inFlightCountRef.current += 1;
 
       try {
         const payload = {
@@ -49,6 +51,7 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          keepalive: true,
         });
 
         // Check if a newer request for this question was initiated while this one was in-flight
@@ -75,6 +78,8 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
           setSaveError(err instanceof Error ? err.message : "Network error while saving response");
         }
         return false;
+      } finally {
+        inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
       }
     },
     [attemptId]
@@ -91,6 +96,17 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
       await saveAnswer(item);
     }
   }, [saveAnswer]);
+
+  // Warn before closing/reloading tab if answers are still queued or in-flight
+  useEffect(() => {
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (retryQueueRef.current.size > 0 || inFlightCountRef.current > 0) {
+        event.preventDefault();
+      }
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
 
   // Network offline / online detection
   useEffect(() => {

@@ -189,7 +189,6 @@ export function MobilePaletteDialog({
   currentIndex,
   summaryCounts,
   attemptedCount,
-  remainingCount: _remainingCount,
   progressPercent,
   getQuestionStatus,
   onJumpTo,

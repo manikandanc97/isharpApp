@@ -36,7 +36,7 @@ export class ExaminationEngineService {
   startOrResumeAttempt(
     profileId: string | null,
     testId: string,
-    clientInfo?: { ip?: string; userAgent?: string },
+    clientInfo?: { ip?: string; userAgent?: string; isAdmin?: boolean },
   ) {
     return this.lifecycle.startOrResumeAttempt(profileId, testId, clientInfo);
   }

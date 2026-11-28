@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { TestAttemptStatus } from '../../generated/prisma/client.js';
+import { Prisma, TestAttemptStatus } from '../../generated/prisma/client.js';
+import { readQuestionSnapshot } from '../../common/utils/question-snapshot.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AnswerKeyAuditDto } from '../dto/examination.dto.js';
 import { evaluateStudentAttempt } from '../examination-evaluation.helper.js';
@@ -58,6 +59,31 @@ export class ResultRecalculationService {
           where: { id: dto.newKey },
           data: { isCorrect: true },
         });
+
+        // Update snapshots on attempts belonging ONLY to this audited testId
+        const affectedAttemptQuestions = await tx.attemptQuestion.findMany({
+          where: {
+            attempt: { assessmentTestId: testId },
+            questionId: dto.questionId,
+            questionSnapshot: { not: Prisma.DbNull },
+          },
+          select: { id: true, questionSnapshot: true },
+        });
+        for (const aq of affectedAttemptQuestions) {
+          const snap = readQuestionSnapshot(aq.questionSnapshot);
+          if (!snap) continue;
+          const updatedSnap = {
+            ...snap,
+            options: snap.options.map((opt) => ({
+              ...opt,
+              isCorrect: opt.id === dto.newKey,
+            })),
+          };
+          await tx.attemptQuestion.update({
+            where: { id: aq.id },
+            data: { questionSnapshot: updatedSnap as never },
+          });
+        }
       }
 
       await tx.answerKeyAudit.create({
@@ -96,6 +122,7 @@ export class ResultRecalculationService {
           id: true,
           assessmentTestId: true,
           studentProfileId: true,
+          hasNegativeMarking: true,
           assessmentTest: { select: { hasNegativeMarking: true } },
           questions: {
             select: {
@@ -105,6 +132,7 @@ export class ResultRecalculationService {
               correctMarks: true,
               negativeMarks: true,
               isDropped: true,
+              questionSnapshot: true,
               question: {
                 select: {
                   numericalAnswer: true,
@@ -142,7 +170,7 @@ export class ResultRecalculationService {
 
         const evaluation = evaluateStudentAttempt(
           evalInputs,
-          attempt.assessmentTest.hasNegativeMarking,
+          attempt.hasNegativeMarking ?? attempt.assessmentTest.hasNegativeMarking,
         );
 
         const calculatedAt = new Date();

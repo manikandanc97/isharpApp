@@ -66,6 +66,9 @@ describe('ExaminationEngineService', () => {
       createMany: vi.fn(),
       findUnique: vi.fn(),
     },
+    questionOption: {
+      findFirst: vi.fn(),
+    },
     attemptOptionMapping: {
       createMany: vi.fn(),
     },
@@ -94,7 +97,13 @@ describe('ExaminationEngineService', () => {
     mockPrisma.assessmentTest.findUnique.mockResolvedValue(mockTest);
     mockPrisma.testAttempt.findFirst.mockResolvedValue(null); // No previous active attempt
     mockPrisma.testAttempt.count.mockResolvedValue(0);
-    mockPrisma.institutionMembership.findUnique.mockResolvedValue({ id: 'mem-1' });
+    mockPrisma.institutionMembership.findUnique.mockResolvedValue({
+      id: 'mem-1',
+      status: 'VERIFIED',
+      studentCategory: 'INTERNAL',
+      paymentStatus: 'NOT_REQUIRED',
+      paidAccessUntil: null,
+    });
 
     mockPrisma.testAttempt.create.mockResolvedValue({ id: 'att-1' });
     mockPrisma.attemptQuestion.create.mockResolvedValue({ id: 'aq-1' });
@@ -197,6 +206,8 @@ describe('ExaminationEngineService', () => {
     mockPrisma.attemptQuestion.findUnique.mockResolvedValue({
       attemptId: 'att-1',
       questionId: 'q-1',
+      question: { type: 'SINGLE_CORRECT' },
+      optionMappings: [{ canonicalOptionId: 'opt-1' }],
     });
 
     mockPrisma.attemptAnswer.upsert.mockResolvedValue({
@@ -276,21 +287,6 @@ describe('ExaminationEngineService', () => {
     mockPrisma.testAttempt.findUnique.mockResolvedValue(attemptForSubmit);
     mockPrisma.testAttempt.update.mockResolvedValue({ ...attemptForSubmit, status: TestAttemptStatus.EVALUATED });
     mockPrisma.testResult.upsert.mockResolvedValue({ totalMarksScored: 4 });
-
-    const evalResult = await service.submitAttempt('student-1', 'att-submit-1', {
-      timeSpentSeconds: 3600,
-    });
-
-    expect(evalResult.score).toBe(4);
-    expect(evalResult.correctCount).toBe(1);
-    expect(evalResult.incorrectCount).toBe(0);
-
-    // Test duplicate submission idempotency: if already SUBMITTED or EVALUATED, returns result without re-evaluating
-    const submittedAttempt = {
-      ...attemptForSubmit,
-      status: TestAttemptStatus.EVALUATED,
-    };
-    mockPrisma.testAttempt.findUnique.mockResolvedValue(submittedAttempt);
     mockPrisma.testResult.findUnique.mockResolvedValue({
       attemptId: 'att-submit-1',
       studentProfileId: 'student-1',
@@ -302,15 +298,40 @@ describe('ExaminationEngineService', () => {
       incorrectCount: 0,
       unansweredCount: 0,
       calculatedAt: new Date(),
-      assessmentTest: { showResultsImmediately: false },
-      attempt: { questions: [], answers: [] },
+      assessmentTest: {
+        id: 'test-uuid-1',
+        title: 'NEET 2026 Grand Mock Test 01',
+        code: 'NEET-MOCK-01',
+        showResultsImmediately: true,
+        totalMarks: 4,
+        hasNegativeMarking: true,
+        correctMarks: 4,
+        negativeMarks: 1,
+      },
+      attempt: { status: TestAttemptStatus.EVALUATED, questions: [], answers: [] },
     });
 
-    const duplicateSubmitResult = await service.submitAttempt('student-1', 'att-submit-1');
+    const evalResult = (await service.submitAttempt('student-1', 'att-submit-1', {
+      timeSpentSeconds: 3600,
+    })) as any;
+
+    expect(evalResult.score).toBe(4);
+    expect(evalResult.correctCount).toBe(1);
+    expect(evalResult.incorrectCount).toBe(0);
+    expect(evalResult.test.code).toBe('NEET-MOCK-01');
+
+    // Test duplicate submission idempotency: if already SUBMITTED or EVALUATED, returns result without re-evaluating
+    const submittedAttempt = {
+      ...attemptForSubmit,
+      status: TestAttemptStatus.EVALUATED,
+    };
+    mockPrisma.testAttempt.findUnique.mockResolvedValue(submittedAttempt);
+
+    const duplicateSubmitResult = (await service.submitAttempt('student-1', 'att-submit-1')) as any;
     expect(duplicateSubmitResult.score).toBe(4);
   });
 
-  it('should enforce result review visibility rules (solutions hidden when showResultsImmediately is false)', async () => {
+  it('should enforce result review visibility rules (scores and solutions hidden when showResultsImmediately is false)', async () => {
     mockPrisma.testResult.findUnique.mockResolvedValue({
       attemptId: 'att-1',
       studentProfileId: 'student-1',
@@ -327,16 +348,19 @@ describe('ExaminationEngineService', () => {
         title: 'NEET Test',
         code: 'NEET-01',
         showResultsImmediately: false, // RESTRICTED
+        totalMarks: 720,
       },
       attempt: {
+        status: TestAttemptStatus.EVALUATED,
         questions: [],
         answers: [],
       },
     });
 
-    const result = await service.getAttemptResult('student-1', 'att-1');
-    expect(result.score).toBe(4);
-    // Review and solutions must be null when showResultsImmediately is false
+    const result = (await service.getAttemptResult('student-1', 'att-1')) as any;
+    expect(result.resultsWithheld).toBe(true);
+    expect(result.score).toBeUndefined();
+    expect(result.correctCount).toBeUndefined();
     expect(result.review).toBeNull();
   });
 
@@ -372,7 +396,13 @@ describe('ExaminationEngineService', () => {
     mockPrisma.assessmentTest.findUnique.mockResolvedValue(test180);
     mockPrisma.testAttempt.findFirst.mockResolvedValue(null);
     mockPrisma.testAttempt.count.mockResolvedValue(0);
-    mockPrisma.institutionMembership.findUnique.mockResolvedValue({ id: 'mem-1' });
+    mockPrisma.institutionMembership.findUnique.mockResolvedValue({
+      id: 'mem-1',
+      status: 'VERIFIED',
+      studentCategory: 'INTERNAL',
+      paymentStatus: 'NOT_REQUIRED',
+      paidAccessUntil: null,
+    });
     mockPrisma.testAttempt.create.mockResolvedValue({ id: 'att-180' });
     mockPrisma.attemptQuestion.createMany.mockResolvedValue({ count: 180 });
     mockPrisma.attemptOptionMapping.createMany.mockResolvedValue({ count: 500 });
@@ -439,7 +469,13 @@ describe('ExaminationEngineService', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(concurrentAttempt);
     mockPrisma.testAttempt.count.mockResolvedValue(0);
-    mockPrisma.institutionMembership.findUnique.mockResolvedValue(null);
+    mockPrisma.institutionMembership.findUnique.mockResolvedValue({
+      id: 'mem-1',
+      status: 'VERIFIED',
+      studentCategory: 'INTERNAL',
+      paymentStatus: 'NOT_REQUIRED',
+      paidAccessUntil: null,
+    });
 
     const res = (await service.startOrResumeAttempt('student-1', mockTest.id)) as any;
     expect(res.attemptId).toBe('att-concurrent');
@@ -450,7 +486,13 @@ describe('ExaminationEngineService', () => {
     mockPrisma.assessmentTest.findUnique.mockResolvedValue(mockTest);
     mockPrisma.testAttempt.findFirst.mockResolvedValue(null);
     mockPrisma.testAttempt.count.mockResolvedValue(0);
-    mockPrisma.institutionMembership.findUnique.mockResolvedValue(null);
+    mockPrisma.institutionMembership.findUnique.mockResolvedValue({
+      id: 'mem-1',
+      status: 'VERIFIED',
+      studentCategory: 'INTERNAL',
+      paymentStatus: 'NOT_REQUIRED',
+      paidAccessUntil: null,
+    });
     mockPrisma.testAttempt.create.mockResolvedValue({ id: 'att-fail' });
     mockPrisma.attemptQuestion.createMany.mockResolvedValue({ count: 1 });
     mockPrisma.attemptOptionMapping.createMany.mockRejectedValue(

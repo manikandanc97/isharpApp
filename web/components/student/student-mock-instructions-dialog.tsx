@@ -125,10 +125,14 @@ export function MockInstructionsDialog({
           <div className="flex items-start gap-2.5">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
             <div className="text-xs text-amber-900 space-y-1">
-              <p className="font-semibold">Marking Scheme & Exam Integrity</p>
+              <p className="font-semibold">Marking Scheme &amp; Exam Integrity</p>
               <ul className="list-inside list-disc space-y-0.5 text-amber-800">
-                <li>+4 Marks awarded for each correct attempt.</li>
-                <li>-1 Mark deducted for each incorrect MCQ answer.</li>
+                <li>+{mock.correctMarks ?? 4} Marks awarded for each correct attempt.</li>
+                <li>
+                  {mock.hasNegativeMarking === false
+                    ? "No negative marking for incorrect answers."
+                    : `-${mock.negativeMarks ?? 1} Mark deducted for each incorrect MCQ answer.`}
+                </li>
                 <li>0 Marks for unattempted questions. No penalty for skipped items.</li>
                 <li>Timer starts immediately when test engine commences.</li>
               </ul>

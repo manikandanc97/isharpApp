@@ -7,6 +7,10 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import {
+  QUESTION_SNAPSHOT_VERSION,
+  buildImmutableQuestionSnapshot,
+} from '../../common/utils/question-snapshot.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DemoTestConfigurationService } from '../demo-test-configuration.service.js';
 import { selectDemoQuestions } from '../demo-test-selection.engine.js';
@@ -223,6 +227,15 @@ export class DemoAttemptService {
               questionId: item.question.id,
               position: idx + 1,
               optionOrderJson: item.optionMappings as never,
+              questionSnapshot: buildImmutableQuestionSnapshot(
+                item.question,
+                {
+                  correctMarks: item.question.correctMarks ?? 4,
+                  negativeMarks: item.question.negativeMarks ?? 1,
+                },
+                startedAt,
+              ) as never,
+              snapshotVersion: QUESTION_SNAPSHOT_VERSION,
               isVisited: idx === 0,
               correctMarks: item.question.correctMarks ?? 4,
               negativeMarks: item.question.negativeMarks ?? 1,

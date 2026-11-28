@@ -167,7 +167,10 @@ model MembershipVerificationAudit {
 model Role {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name        String   @unique(map: "roles_name_key") @db.VarChar(50)
+  title       String?  @db.VarChar(100)
   description String?  @db.VarChar(255)
+  permissions Json?
+  isSystem    Boolean  @default(false) @map("is_system")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -326,6 +329,7 @@ model Question {
   @@index([createdById], map: "questions_created_by_id_idx")
   @@index([contentFingerprint], map: "questions_content_fingerprint_idx")
   @@index([equivalentFingerprint], map: "questions_equivalent_fingerprint_idx")
+  @@index([isActive, updatedAt], map: "questions_active_updated_idx")
   @@map("questions")
 }
 
@@ -530,6 +534,8 @@ model DemoAttemptQuestion {
   questionId        String   @map("question_id") @db.Uuid
   position          Int      @db.SmallInt
   optionOrderJson   Json     @map("option_order_json")
+  questionSnapshot  Json?    @map("question_snapshot")
+  snapshotVersion   Int      @default(0) @map("snapshot_version") @db.SmallInt
   selectedOptionId  String?  @map("selected_option_id") @db.Uuid
   numericalAnswer   String?  @map("numerical_answer") @db.VarChar(100)
   isMarkedForReview Boolean  @default(false) @map("is_marked_for_review")
@@ -893,9 +899,10 @@ model TestAttempt {
   startedAt        DateTime          @default(now()) @map("started_at") @db.Timestamptz(3)
   expiresAt        DateTime          @map("expires_at") @db.Timestamptz(3)
   submittedAt      DateTime?         @map("submitted_at") @db.Timestamptz(3)
-  durationSeconds  Int               @default(0) @map("duration_seconds")
-  totalScore       Float?            @map("total_score")
-  randomSeed       String?           @map("random_seed") @db.VarChar(64)
+  durationSeconds    Int               @default(0) @map("duration_seconds")
+  totalScore         Float?            @map("total_score")
+  hasNegativeMarking Boolean           @default(true) @map("has_negative_marking")
+  randomSeed         String?           @map("random_seed") @db.VarChar(64)
   ipAddress        String?           @map("ip_address") @db.VarChar(64)
   userAgent        String?           @map("user_agent") @db.Text
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -911,19 +918,22 @@ model TestAttempt {
   @@unique([assessmentTestId, studentProfileId, attemptNumber], map: "test_attempts_test_student_attempt_key")
   @@index([studentProfileId, status], map: "test_attempts_student_status_idx")
   @@index([assessmentTestId, status], map: "test_attempts_test_status_idx")
+  @@index([studentProfileId, assessmentTestId, status], map: "test_attempts_student_test_status_idx")
   @@map("test_attempts")
 }
 
 model AttemptQuestion {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  attemptId     String   @map("attempt_id") @db.Uuid
-  questionId    String   @map("question_id") @db.Uuid
-  position      Int      @db.SmallInt
-  section       String   @db.VarChar(50)
-  correctMarks  Int      @default(4) @map("correct_marks") @db.SmallInt
-  negativeMarks Int      @default(1) @map("negative_marks") @db.SmallInt
-  isDropped     Boolean  @default(false) @map("is_dropped")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId        String   @map("attempt_id") @db.Uuid
+  questionId       String   @map("question_id") @db.Uuid
+  position         Int      @db.SmallInt
+  section          String   @db.VarChar(50)
+  correctMarks     Int      @default(4) @map("correct_marks") @db.SmallInt
+  negativeMarks    Int      @default(1) @map("negative_marks") @db.SmallInt
+  isDropped        Boolean  @default(false) @map("is_dropped")
+  questionSnapshot Json?    @map("question_snapshot")
+  snapshotVersion  Int      @default(0) @map("snapshot_version") @db.SmallInt
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   attempt        TestAttempt            @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   question       Question               @relation(fields: [questionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -1006,6 +1016,8 @@ model TestResult {
 
   @@index([assessmentTestId, totalMarksScored], map: "test_results_test_score_idx")
   @@index([studentProfileId], map: "test_results_student_idx")
+  @@index([studentProfileId, calculatedAt], map: "test_results_student_calculated_idx")
+  @@index([totalMarksScored, calculatedAt], map: "test_results_score_calculated_idx")
   @@map("test_results")
 }
 
@@ -1093,4 +1105,43 @@ model AnswerKeyAudit {
   @@index([assessmentTestId, createdAt], map: "answer_key_audits_test_created_idx")
   @@index([questionId], map: "answer_key_audits_question_id_idx")
   @@map("answer_key_audits")
+}
+
+model SystemSetting {
+  id                             String   @id @default("default") @db.VarChar(32)
+  institutionName                String   @default("I-SHARP Academy") @map("institution_name") @db.VarChar(200)
+  tagline                        String   @default("Premier NEET & Medical Entrance Coaching Centre") @db.VarChar(300)
+  supportEmail                   String   @default("support@isharpacademy.in") @map("support_email") @db.VarChar(320)
+  supportPhone                   String   @default("+91 94440 12345") @map("support_phone") @db.VarChar(32)
+  currentAcademicYear            String   @default("2026-2027") @map("current_academic_year") @db.VarChar(32)
+  defaultTestDurationMinutes     Int      @default(180) @map("default_test_duration_minutes") @db.SmallInt
+  defaultPositiveMarks           Int      @default(4) @map("default_positive_marks") @db.SmallInt
+  defaultNegativeMarks           Int      @default(1) @map("default_negative_marks") @db.SmallInt
+  passingScorePercentage         Int      @default(50) @map("passing_score_percentage") @db.SmallInt
+  autoSubmitOnTimeout            Boolean  @default(true) @map("auto_submit_on_timeout")
+  resultReleasePolicy            String   @default("SCHEDULED") @map("result_release_policy") @db.VarChar(24)
+  bilingualDefault               Boolean  @default(true) @map("bilingual_default")
+  allowStudentReviewAfterRelease Boolean  @default(true) @map("allow_student_review_after_release")
+  updatedById                    String?  @map("updated_by_id") @db.Uuid
+  updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("system_settings")
+}
+
+model AdminAuditLog {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId      String?  @map("actor_user_id") @db.Uuid
+  actorEmail       String   @map("actor_email") @db.VarChar(320)
+  actorRole        String   @map("actor_role") @db.VarChar(50)
+  action           String   @db.VarChar(80)
+  module           String   @db.VarChar(50)
+  targetEntityId   String?  @map("target_entity_id") @db.VarChar(64)
+  targetEntityName String?  @map("target_entity_name") @db.VarChar(200)
+  details          String   @db.Text
+  ipAddress        String?  @map("ip_address") @db.VarChar(64)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([module, createdAt], map: "admin_audit_logs_module_created_idx")
+  @@index([createdAt], map: "admin_audit_logs_created_idx")
+  @@map("admin_audit_logs")
 }

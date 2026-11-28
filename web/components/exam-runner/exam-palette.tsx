@@ -31,7 +31,6 @@ export function ExamPaletteSidebar({
   currentIndex,
   summaryCounts,
   attemptedCount,
-  remainingCount: _remainingCount,
   progressPercent,
   getQuestionStatus,
   onJumpTo,

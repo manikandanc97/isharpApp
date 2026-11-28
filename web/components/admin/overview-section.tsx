@@ -18,24 +18,18 @@ import {
   QuickControlButton,
 } from "./admin-helpers";
 import type {
-  Course,
   Membership,
   Metrics,
   Section,
-  User,
 } from "./admin-types";
 
 export interface OverviewSectionProps {
   overview: { metrics: Metrics; recentVerifications: Membership[] };
-  users: User[];
-  courses: Course[];
   onNavigate: (section: Section) => void;
 }
 
 export function OverviewSection({
   overview,
-  users,
-  courses,
   onNavigate,
 }: OverviewSectionProps) {
   const accessRate = overview.metrics.users
@@ -262,13 +256,13 @@ export function OverviewSection({
             <QuickControlButton
               icon={Users}
               title="Manage accounts"
-              subtitle={`${users.length} loaded`}
+              subtitle={`${overview.metrics.users} registered`}
               onClick={() => onNavigate("students")}
             />
             <QuickControlButton
               icon={GraduationCap}
               title="Manage curriculum"
-              subtitle={`${courses.length} courses`}
+              subtitle={`${overview.metrics.courses} courses`}
               onClick={() => onNavigate("courses")}
             />
           </div>

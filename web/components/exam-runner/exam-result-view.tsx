@@ -21,6 +21,14 @@ interface ExamResultViewProps {
 
 export function ExamResultView({ result }: ExamResultViewProps) {
   const router = useRouter();
+  const isWithheld =
+    Boolean(result.resultsWithheld) || !result.test.showResultsImmediately;
+  const correctMarks = result.test.correctMarks ?? 4;
+  const negativeMarks = result.test.negativeMarks ?? 1;
+  const hasNegativeMarking = result.test.hasNegativeMarking ?? true;
+  const markingText = hasNegativeMarking
+    ? `+${correctMarks} for correct, -${negativeMarks} for incorrect`
+    : `+${correctMarks} for correct, no negative marking`;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 text-slate-900">
@@ -49,18 +57,40 @@ export function ExamResultView({ result }: ExamResultViewProps) {
 
           <Badge className="bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
             <ShieldCheck className="mr-1 size-3.5" />
-            EVALUATED
+            {isWithheld ? "SUBMITTED" : "EVALUATED"}
           </Badge>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+        {isWithheld ? (
+          <section className="rounded-3xl border border-slate-200/90 bg-white p-8 text-center shadow-sm">
+            <div className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="size-7" />
+            </div>
+            <h2 className="mt-4 text-xl font-bold text-slate-900 sm:text-2xl">
+              Examination Submitted Successfully
+            </h2>
+            <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-600 sm:text-sm">
+              Your responses for <span className="font-semibold">{result.test.title}</span> have been securely recorded. Scores and detailed solutions will be released according to the academy schedule.
+            </p>
+            <div className="mt-6">
+              <Button
+                onClick={() => router.push("/dashboard/student")}
+                className="rounded-full bg-brand-red px-6 text-xs font-semibold text-white shadow-primary hover:bg-brand-red-hover"
+              >
+                Return to Student Dashboard
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <>
         <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-white via-slate-50 to-indigo-50/40 p-6 shadow-sm sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="rounded-md bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-700">
-                  OFFICIAL NEET SCORING
+                  OFFICIAL SCORING
                 </span>
                 <span className="text-xs text-slate-500">
                   Calculated: {new Date(result.calculatedAt).toLocaleString()}
@@ -70,8 +100,8 @@ export function ExamResultView({ result }: ExamResultViewProps) {
                 Examination Outcome
               </h2>
               <p className="max-w-xl text-xs text-slate-600 sm:text-sm">
-                Performance recorded with server-authoritative marking scheme
-                (+4 for correct, -1 for incorrect).
+                Performance recorded with server-authoritative marking scheme (
+                {markingText}).
               </p>
             </div>
 
@@ -84,13 +114,13 @@ export function ExamResultView({ result }: ExamResultViewProps) {
                   Marks Scored
                 </p>
                 <p className="font-mono text-3xl font-black text-slate-900">
-                  {result.score}{" "}
+                  {result.score ?? 0}{" "}
                   <span className="text-sm font-semibold text-slate-400">
-                    / {result.maxMarks}
+                    / {result.maxMarks ?? result.test.totalMarks}
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs font-bold text-emerald-600">
-                  {Math.round(result.percentage)}% Aggregate Score
+                  {Math.round(result.percentage ?? 0)}% Aggregate Score
                 </p>
               </div>
             </div>
@@ -100,7 +130,7 @@ export function ExamResultView({ result }: ExamResultViewProps) {
             <div className="rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-2xs">
               <CheckCircle2 className="mx-auto size-5 text-emerald-600" />
               <p className="mt-1 font-mono text-xl font-bold text-emerald-700">
-                {result.correctCount}
+                {result.correctCount ?? 0}
               </p>
               <p className="text-xs font-semibold text-slate-500">
                 Correct Answers
@@ -110,7 +140,7 @@ export function ExamResultView({ result }: ExamResultViewProps) {
             <div className="rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-2xs">
               <XCircle className="mx-auto size-5 text-rose-600" />
               <p className="mt-1 font-mono text-xl font-bold text-rose-700">
-                {result.incorrectCount}
+                {result.incorrectCount ?? 0}
               </p>
               <p className="text-xs font-semibold text-slate-500">
                 Incorrect Answers
@@ -120,7 +150,7 @@ export function ExamResultView({ result }: ExamResultViewProps) {
             <div className="rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-2xs">
               <HelpCircle className="mx-auto size-5 text-slate-500" />
               <p className="mt-1 font-mono text-xl font-bold text-slate-700">
-                {result.unansweredCount}
+                {result.unansweredCount ?? 0}
               </p>
               <p className="text-xs font-semibold text-slate-500">
                 Unanswered
@@ -130,7 +160,7 @@ export function ExamResultView({ result }: ExamResultViewProps) {
             <div className="rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-2xs">
               <TrendingUp className="mx-auto size-5 text-brand-blue" />
               <p className="mt-1 font-mono text-xl font-bold text-brand-blue">
-                {Math.round(result.accuracy)}%
+                {Math.round(result.accuracy ?? 0)}%
               </p>
               <p className="text-xs font-semibold text-slate-500">
                 Accuracy Rate
@@ -190,6 +220,8 @@ export function ExamResultView({ result }: ExamResultViewProps) {
           result={result}
           onBackToDashboard={() => router.push("/dashboard/student")}
         />
+          </>
+        )}
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/components/admin/admin-api";
 import {
   isStudentAccount,
@@ -17,10 +17,11 @@ import type { AuthenticatedSession } from "@/lib/auth-session";
 import { hasRequiredRole } from "@/lib/role-policy";
 import { handleSessionExpired } from "@/lib/session-manager";
 
-export function useAdminDashboard() {
+export function useAdminDashboard(activeSection: Section = "overview") {
   const router = useRouter();
   const [session, setSession] = useState<AuthenticatedSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sectionLoading, setSectionLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
@@ -36,6 +37,19 @@ export function useAdminDashboard() {
     [],
   );
   const [courses, setCourses] = useState<Course[]>([]);
+  const [studentsLoaded, setStudentsLoaded] = useState(false);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
+  const [accessDialogUser, setAccessDialogUser] = useState<User | null>(null);
+
+  const studentsLoadedRef = useRef(false);
+  const coursesLoadedRef = useRef(false);
+  const activeSectionRef = useRef(activeSection);
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    activeSectionRef.current = activeSection;
+  }, [activeSection]);
 
   const navigateToSection = useCallback(
     (nextSection: Section) => {
@@ -44,14 +58,43 @@ export function useAdminDashboard() {
     [router],
   );
 
+  const fetchStudentsSectionData = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++requestSeqRef.current;
+    const [userData, rosterData] = await Promise.all([
+      api<User[]>("users", { signal }),
+      api<InternalStudent[]>("internal-students", { signal }),
+    ]);
+    if (signal?.aborted || requestSeqRef.current !== seq) return;
+    // Keep the UI student-only if an older API instance briefly returns a
+    // broader profile list during a rolling deployment.
+    setUsers(userData.filter(isStudentAccount));
+    setInternalStudents(rosterData);
+    studentsLoadedRef.current = true;
+    setStudentsLoaded(true);
+  }, []);
+
+  const fetchCoursesSectionData = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++requestSeqRef.current;
+    const courseData = await api<Course[]>("catalog", { signal });
+    if (signal?.aborted || requestSeqRef.current !== seq) return;
+    setCourses(courseData);
+    coursesLoadedRef.current = true;
+    setCoursesLoaded(true);
+  }, []);
+
   const loadAll = useCallback(
     async (quiet = false) => {
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       if (quiet) setRefreshing(true);
       else setLoading(true);
       setError("");
       try {
         const sessionResponse = await fetch("/api/session", {
           cache: "no-store",
+          signal: controller.signal,
         });
         if (sessionResponse.status === 401 || sessionResponse.status === 403) {
           handleSessionExpired({ destination: "/administration" });
@@ -65,40 +108,94 @@ export function useAdminDashboard() {
           handleSessionExpired({ destination: "/administration" });
           return;
         }
+        if (controller.signal.aborted) return;
         setSession(currentSession);
-        const [overviewData, userData, rosterData, courseData] =
-          await Promise.all([
-            api<{ metrics: Metrics; recentVerifications: Membership[] }>(
-              "overview",
-            ),
-            api<User[]>("users"),
-            api<InternalStudent[]>("internal-students"),
-            api<Course[]>("catalog"),
-          ]);
-        setOverview(overviewData);
-        // Keep the UI student-only if an older API instance briefly returns a
-        // broader profile list during a rolling deployment.
-        setUsers(userData.filter(isStudentAccount));
-        setInternalStudents(rosterData);
-        setCourses(courseData);
+
+        const tasks: Promise<unknown>[] = [
+          api<{ metrics: Metrics; recentVerifications: Membership[] }>(
+            "overview",
+            { signal: controller.signal },
+          ).then((overviewData) => {
+            if (!controller.signal.aborted) setOverview(overviewData);
+          }),
+        ];
+
+        if (
+          activeSectionRef.current === "students" ||
+          (quiet && studentsLoadedRef.current)
+        ) {
+          tasks.push(fetchStudentsSectionData(controller.signal));
+        }
+        if (
+          activeSectionRef.current === "courses" ||
+          (quiet && coursesLoadedRef.current)
+        ) {
+          tasks.push(fetchCoursesSectionData(controller.signal));
+        }
+
+        await Promise.all(tasks);
       } catch (loadError) {
+        if (loadError instanceof DOMException && loadError.name === "AbortError") {
+          return;
+        }
         setError(
           loadError instanceof Error
             ? loadError.message
             : "Unable to load admin dashboard",
         );
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [/* loadAll only uses stable state setters */],
+    [fetchCoursesSectionData, fetchStudentsSectionData],
   );
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadAll(), 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortControllerRef.current?.abort();
+    };
   }, [loadAll]);
+
+  // Lazy-load section-specific data when switching to students or courses
+  useEffect(() => {
+    if (!session) return;
+    if (activeSection === "students" && !studentsLoadedRef.current) {
+      const controller = new AbortController();
+      setSectionLoading(true);
+      void fetchStudentsSectionData(controller.signal)
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(
+            err instanceof Error ? err.message : "Unable to load students",
+          );
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSectionLoading(false);
+        });
+      return () => controller.abort();
+    }
+    if (activeSection === "courses" && !coursesLoadedRef.current) {
+      const controller = new AbortController();
+      setSectionLoading(true);
+      void fetchCoursesSectionData(controller.signal)
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(
+            err instanceof Error ? err.message : "Unable to load courses",
+          );
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSectionLoading(false);
+        });
+      return () => controller.abort();
+    }
+    setSectionLoading(false);
+  }, [activeSection, fetchCoursesSectionData, fetchStudentsSectionData, session]);
 
   function showNotice(message: string) {
     setNotice(message);
@@ -161,63 +258,39 @@ export function useAdminDashboard() {
     }
   }
 
-  async function manageStudentAccess(user: User) {
+  function openAccessDialog(user: User) {
+    setAccessDialogUser(user);
+  }
+
+  function closeAccessDialog() {
+    setAccessDialogUser(null);
+  }
+
+  async function executeManageStudentAccess(params: {
+    paymentStatus: string;
+    paidAccessUntil: string;
+    reason: string;
+  }) {
+    const user = accessDialogUser;
+    if (!user) return;
     const membership = user.institutionMembership;
     if (!membership) return;
     const category = "EXTERNAL" as const;
-    let paymentStatus = "PENDING";
-    let paidAccessUntil = "";
-    const payment = window
-      .prompt(
-        "Payment status: PENDING, PAID, EXPIRED or CANCELLED",
-        membership.paymentStatus === "NOT_REQUIRED"
-          ? "PENDING"
-          : membership.paymentStatus,
-      )
-      ?.trim()
-      .toUpperCase();
-    if (
-      !payment ||
-      !["PENDING", "PAID", "EXPIRED", "CANCELLED"].includes(payment)
-    )
-      return;
-    paymentStatus = payment;
-    if (payment === "PAID")
-      paidAccessUntil =
-        window
-          .prompt(
-            "Paid access expiry (YYYY-MM-DD). Leave blank for no expiry.",
-            membership.paidAccessUntil?.slice(0, 10) ?? "",
-          )
-          ?.trim() ?? "";
-    const reason = window.prompt(
-      "Reason for access change:",
-      "External student payment access updated",
+    await api(`memberships/${membership.id}/access`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        studentCategory: category,
+        paymentStatus: params.paymentStatus,
+        paidAccessUntil: params.paidAccessUntil
+          ? `${params.paidAccessUntil}T23:59:59.999Z`
+          : null,
+        reason: params.reason,
+      }),
+    });
+    showNotice(
+      `${user.displayName}: external ${params.paymentStatus.toLowerCase()} access`,
     );
-    if (!reason) return;
-    try {
-      await api(`memberships/${membership.id}/access`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          studentCategory: category,
-          paymentStatus,
-          paidAccessUntil: paidAccessUntil
-            ? `${paidAccessUntil}T23:59:59.999Z`
-            : null,
-          reason,
-        }),
-      });
-      showNotice(
-        `${user.displayName}: external ${paymentStatus.toLowerCase()} access`,
-      );
-      await loadAll(true);
-    } catch (mutationError) {
-      setError(
-        mutationError instanceof Error
-          ? mutationError.message
-          : "Student access update failed",
-      );
-    }
+    await loadAll(true);
   }
 
   async function createCourse(data: {
@@ -257,6 +330,9 @@ export function useAdminDashboard() {
     router,
     session,
     loading,
+    sectionLoading,
+    studentsLoaded,
+    coursesLoaded,
     refreshing,
     signingOut,
     logoutDialogOpen,
@@ -281,7 +357,10 @@ export function useAdminDashboard() {
     recentPendingVerifications,
     administratorLabel,
     setUserActive,
-    manageStudentAccess,
+    manageStudentAccess: openAccessDialog,
+    accessDialogUser,
+    closeAccessDialog,
+    executeManageStudentAccess,
     createCourse,
     toggleCourse,
   };

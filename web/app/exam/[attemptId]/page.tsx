@@ -44,12 +44,21 @@ export default function ExamAttemptPage() {
         }
 
         // Check if the attempt was already submitted / evaluated
-        if (data.status === "EVALUATED" || data.status === "SUBMITTED" || data.score !== undefined) {
-          // Attempt is evaluated, fetch or use result payload
+        if (
+          data.status === "EVALUATED" ||
+          data.status === "SUBMITTED" ||
+          data.status === "TIMED_OUT" ||
+          data.resultsWithheld ||
+          data.score !== undefined
+        ) {
           const resultRes = await fetch(`/api/exam/attempts/${attemptId}/result`);
           const resultData = await resultRes.json();
           if (isMounted) {
-            setResult(resultRes.ok ? resultData : data);
+            if (!resultRes.ok) {
+              setError(resultData.message || "Unable to load examination result");
+            } else {
+              setResult(resultData);
+            }
             setLoading(false);
           }
           return;

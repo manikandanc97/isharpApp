@@ -1,21 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ApiClientError } from "@/lib/api-client";
+import { getNestApiClient } from "@/lib/nest-api";
 import { getRequestAccessToken } from "@/lib/server-access-token";
-
-let systemSettings = {
-  institutionName: "I-SHARP Academy",
-  tagline: "Premier NEET & Medical Entrance Coaching Centre",
-  supportEmail: "support@isharpacademy.in",
-  supportPhone: "+91 94440 12345",
-  currentAcademicYear: "2026-2027",
-  defaultTestDurationMinutes: 180,
-  defaultPositiveMarks: 4,
-  defaultNegativeMarks: 1,
-  passingScorePercentage: 50,
-  autoSubmitOnTimeout: true,
-  resultReleasePolicy: "SCHEDULED" as "IMMEDIATE" | "SCHEDULED" | "MANUAL",
-  bilingualDefault: true,
-  allowStudentReviewAfterRelease: true,
-};
 
 export async function GET(request: NextRequest) {
   const token = await getRequestAccessToken(request);
@@ -23,7 +9,22 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Authentication required" }, { status: 401 });
   }
 
-  return NextResponse.json(systemSettings);
+  try {
+    const payload = await getNestApiClient().request("/api/admin/settings", {
+      method: "GET",
+      accessToken: token,
+      cache: "no-store",
+    });
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "no-store, private" },
+    });
+  } catch (error) {
+    const status = error instanceof ApiClientError ? error.status : 503;
+    return NextResponse.json(
+      { message: error instanceof Error ? error.message : "Failed to load settings" },
+      { status },
+    );
+  }
 }
 
 export async function PATCH(request: NextRequest) {
@@ -34,15 +35,20 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    systemSettings = {
-      ...systemSettings,
-      ...body,
-    };
-    return NextResponse.json(systemSettings);
-  } catch (err) {
+    const payload = await getNestApiClient().request("/api/admin/settings", {
+      method: "PATCH",
+      accessToken: token,
+      body,
+      cache: "no-store",
+    });
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "no-store, private" },
+    });
+  } catch (error) {
+    const status = error instanceof ApiClientError ? error.status : 400;
     return NextResponse.json(
-      { message: err instanceof Error ? err.message : "Failed to update settings" },
-      { status: 400 }
+      { message: error instanceof Error ? error.message : "Failed to update settings" },
+      { status },
     );
   }
 }

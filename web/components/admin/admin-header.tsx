@@ -41,7 +41,6 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({
-  section: _section,
   onOpenSidebar,
   pendingNotificationCount,
   recentPendingVerifications,

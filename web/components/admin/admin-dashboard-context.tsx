@@ -45,7 +45,7 @@ export function useAdminDashboardContext(): AdminDashboardContextValue {
 export function AdminDashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const section = resolveSectionFromPathname(pathname);
-  const dashboard = useAdminDashboard();
+  const dashboard = useAdminDashboard(section);
 
   const {
     session,
@@ -104,12 +104,17 @@ export function AdminDashboardShell({ children }: { children: ReactNode }) {
             >
               {/* Alert Notice Banner */}
               {notice && (
-                <div className="mb-6 flex items-center justify-between rounded-xl border border-emerald-200/90 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 shadow-2xs">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mb-6 flex items-center justify-between rounded-xl border border-emerald-200/90 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 shadow-2xs"
+                >
                   <div className="flex items-center gap-2">
-                    <Check className="size-4 text-emerald-600" />
+                    <Check className="size-4 text-emerald-600" aria-hidden="true" />
                     <span>{notice}</span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setNotice("")}
                     className="cursor-pointer text-emerald-700 hover:text-emerald-900"
                   >
@@ -120,12 +125,16 @@ export function AdminDashboardShell({ children }: { children: ReactNode }) {
 
               {/* Error Banner */}
               {error && (
-                <div className="mb-6 flex items-center justify-between rounded-xl border border-red-200/90 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 shadow-2xs">
+                <div
+                  role="alert"
+                  className="mb-6 flex items-center justify-between rounded-xl border border-red-200/90 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 shadow-2xs"
+                >
                   <div className="flex items-center gap-2">
-                    <AlertCircle className="size-4 text-red-600" />
+                    <AlertCircle className="size-4 text-red-600" aria-hidden="true" />
                     <span>{error}</span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setError("")}
                     className="cursor-pointer text-red-700 hover:text-red-900"
                   >

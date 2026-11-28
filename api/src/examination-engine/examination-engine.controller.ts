@@ -14,10 +14,11 @@ import type { AuthenticatedRequest } from '../auth/auth-user.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
-import type {
-  AnswerKeyAuditDto,
-  AutosaveAnswerDto,
-  SubmitAttemptDto,
+import { VerifiedMembershipGuard } from '../institution-memberships/verified-membership.guard.js';
+import {
+  parseAnswerKeyAuditDto,
+  parseAutosaveAnswerDto,
+  parseSubmitAttemptDto,
 } from './dto/examination.dto.js';
 import { ExaminationEngineService } from './examination-engine.service.js';
 
@@ -31,19 +32,26 @@ export class ExaminationEngineController {
   // --------------------------------------------------------------------------
 
   @Post('tests/:testId/start')
+  @UseGuards(RolesGuard, VerifiedMembershipGuard)
+  @Roles('STUDENT', 'ADMIN', 'SUPERADMIN')
   startOrResume(
     @Req() req: AuthenticatedRequest,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
     @Ip() ip: string,
     @Headers('user-agent') userAgent?: string,
   ) {
+    const isAdmin =
+      req.user.roles.includes('ADMIN') || req.user.roles.includes('SUPERADMIN');
     return this.service.startOrResumeAttempt(req.user.profileId, testId, {
       ip,
       userAgent,
+      isAdmin,
     });
   }
 
   @Get('attempts/:attemptId')
+  @UseGuards(RolesGuard, VerifiedMembershipGuard)
+  @Roles('STUDENT', 'ADMIN', 'SUPERADMIN')
   getAttempt(
     @Req() req: AuthenticatedRequest,
     @Param('attemptId', new ParseUUIDPipe({ version: '4' })) attemptId: string,
@@ -52,24 +60,38 @@ export class ExaminationEngineController {
   }
 
   @Post('attempts/:attemptId/answer')
+  @UseGuards(RolesGuard, VerifiedMembershipGuard)
+  @Roles('STUDENT', 'ADMIN', 'SUPERADMIN')
   autosaveAnswer(
     @Req() req: AuthenticatedRequest,
     @Param('attemptId', new ParseUUIDPipe({ version: '4' })) attemptId: string,
-    @Body() body: AutosaveAnswerDto,
+    @Body() body: unknown,
   ) {
-    return this.service.autosaveAnswer(req.user.profileId, attemptId, body);
+    return this.service.autosaveAnswer(
+      req.user.profileId,
+      attemptId,
+      parseAutosaveAnswerDto(body),
+    );
   }
 
   @Post('attempts/:attemptId/submit')
+  @UseGuards(RolesGuard, VerifiedMembershipGuard)
+  @Roles('STUDENT', 'ADMIN', 'SUPERADMIN')
   submitAttempt(
     @Req() req: AuthenticatedRequest,
     @Param('attemptId', new ParseUUIDPipe({ version: '4' })) attemptId: string,
-    @Body() body?: SubmitAttemptDto,
+    @Body() body?: unknown,
   ) {
-    return this.service.submitAttempt(req.user.profileId, attemptId, body);
+    return this.service.submitAttempt(
+      req.user.profileId,
+      attemptId,
+      parseSubmitAttemptDto(body),
+    );
   }
 
   @Get('attempts/:attemptId/result')
+  @UseGuards(RolesGuard, VerifiedMembershipGuard)
+  @Roles('STUDENT', 'ADMIN', 'SUPERADMIN')
   getAttemptResult(
     @Req() req: AuthenticatedRequest,
     @Param('attemptId', new ParseUUIDPipe({ version: '4' })) attemptId: string,
@@ -87,9 +109,13 @@ export class ExaminationEngineController {
   auditAnswerKey(
     @Req() req: AuthenticatedRequest,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body: AnswerKeyAuditDto,
+    @Body() body: unknown,
   ) {
-    return this.service.auditAnswerKeyChange(req.user.profileId, testId, body);
+    return this.service.auditAnswerKeyChange(
+      req.user.profileId,
+      testId,
+      parseAnswerKeyAuditDto(body),
+    );
   }
 
   @Post('admin/tests/:testId/recalculate')

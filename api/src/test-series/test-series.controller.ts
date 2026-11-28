@@ -16,20 +16,25 @@ import type { AuthenticatedRequest } from '../auth/auth-user.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
-import type {
-  CreateAssessmentTestDto,
-  CreateCategoryDto,
-  CreateStandaloneTestDto,
-  CreateTestSeriesDto,
-  DuplicateTestDto,
-  GenerateQuestionsDto,
-  SetTestBlueprintDto,
-  SetTestQuestionsDto,
-  UpdateAssessmentTestDto,
-  UpdateCategoryDto,
-  UpdateStandaloneTestDto,
-  UpdateTestSeriesDto,
-} from './dto/test-series.dto.js';
+import {
+  assertUuid,
+  optionalUuid,
+  parsePaginationQuery,
+} from '../common/utils/request-validation.util.js';
+import {
+  parseCreateAssessmentTestDto,
+  parseCreateCategoryDto,
+  parseCreateStandaloneTestDto,
+  parseCreateTestSeriesDto,
+  parseDuplicateTestDto,
+  parseGenerateQuestionsDto,
+  parseSetTestBlueprintDto,
+  parseSetTestQuestionsDto,
+  parseUpdateAssessmentTestDto,
+  parseUpdateCategoryDto,
+  parseUpdateStandaloneTestDto,
+  parseUpdateTestSeriesDto,
+} from './dto/test-series.validators.js';
 import { QuestionSelectionEngine } from './question-selection.engine.js';
 import { TestSeriesService } from './test-series.service.js';
 
@@ -52,16 +57,16 @@ export class TestSeriesController {
   }
 
   @Post('categories')
-  createCategory(@Body() body: CreateCategoryDto) {
-    return this.service.createCategory(body);
+  createCategory(@Body() body: unknown) {
+    return this.service.createCategory(parseCreateCategoryDto(body));
   }
 
   @Patch('categories/:id')
   updateCategory(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
-    @Body() body: UpdateCategoryDto,
+    @Body() body: unknown,
   ) {
-    return this.service.updateCategory(id, body);
+    return this.service.updateCategory(id, parseUpdateCategoryDto(body));
   }
 
   @Delete('categories/:id')
@@ -69,7 +74,10 @@ export class TestSeriesController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Query('moveToCategoryId') moveToCategoryId?: string,
   ) {
-    return this.service.deleteCategory(id, moveToCategoryId);
+    return this.service.deleteCategory(
+      id,
+      optionalUuid(moveToCategoryId, 'moveToCategoryId'),
+    );
   }
 
   // --------------------------------------------------------------------------
@@ -82,10 +90,11 @@ export class TestSeriesController {
   }
 
   @Post('questions/generate')
-  generateQuestions(@Body() body: GenerateQuestionsDto) {
+  generateQuestions(@Body() body: unknown) {
+    const dto = parseGenerateQuestionsDto(body);
     return this.questionEngine.generateQuestions({
-      subjectAllocations: body.subjectAllocations,
-      excludeQuestionIds: body.excludeQuestionIds,
+      subjectAllocations: dto.subjectAllocations,
+      excludeQuestionIds: dto.excludeQuestionIds,
     });
   }
 
@@ -101,12 +110,19 @@ export class TestSeriesController {
     @Query('query') query?: string,
     @Query('excludeIds') excludeIds?: string,
   ) {
+    const pagination = parsePaginationQuery(page, limit, 20, 50);
     return this.questionEngine.searchEligibleQuestions({
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 20,
+      page: pagination.page,
+      limit: pagination.limit,
       subjectCode,
-      courseSubjectId,
-      chapterId,
+      courseSubjectId:
+        courseSubjectId && courseSubjectId !== 'ALL'
+          ? optionalUuid(courseSubjectId, 'courseSubjectId')
+          : courseSubjectId,
+      chapterId:
+        chapterId && chapterId !== 'ALL'
+          ? optionalUuid(chapterId, 'chapterId')
+          : chapterId,
       difficulty,
       type,
       query,
@@ -127,22 +143,29 @@ export class TestSeriesController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
+    const pagination = parsePaginationQuery(page, limit, 20, 100);
     return this.service.listTests({
-      categoryId,
+      categoryId:
+        categoryId && categoryId !== 'ALL'
+          ? optionalUuid(categoryId, 'categoryId')
+          : categoryId,
       search,
       subjectCode,
       isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
-      page: page ? parseInt(page, 10) : 1,
-      limit: limit ? parseInt(limit, 10) : 20,
+      page: pagination.page,
+      limit: pagination.limit,
     });
   }
 
   @Post('tests')
   createStandaloneTest(
     @Req() req: AuthenticatedRequest,
-    @Body() body: CreateStandaloneTestDto,
+    @Body() body: unknown,
   ) {
-    return this.service.createStandaloneTest(req.user.profileId, body);
+    return this.service.createStandaloneTest(
+      req.user.profileId,
+      parseCreateStandaloneTestDto(body),
+    );
   }
 
   @Get('tests/:testId')
@@ -155,9 +178,12 @@ export class TestSeriesController {
   @Patch('tests/:testId')
   updateStandaloneTest(
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body: UpdateStandaloneTestDto,
+    @Body() body: unknown,
   ) {
-    return this.service.updateStandaloneTest(testId, body);
+    return this.service.updateStandaloneTest(
+      testId,
+      parseUpdateStandaloneTestDto(body),
+    );
   }
 
   @Delete('tests/:testId')
@@ -171,17 +197,21 @@ export class TestSeriesController {
   duplicateStandaloneTest(
     @Req() req: AuthenticatedRequest,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body?: DuplicateTestDto,
+    @Body() body?: unknown,
   ) {
-    return this.service.duplicateStandaloneTest(req.user.profileId, testId, body);
+    return this.service.duplicateStandaloneTest(
+      req.user.profileId,
+      testId,
+      parseDuplicateTestDto(body),
+    );
   }
 
   @Put('tests/:testId/questions')
   setStandaloneTestQuestions(
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body: SetTestQuestionsDto,
+    @Body() body: unknown,
   ) {
-    return this.service.setTestQuestions(testId, body);
+    return this.service.setTestQuestions(testId, parseSetTestQuestionsDto(body));
   }
 
   // --------------------------------------------------------------------------
@@ -209,16 +239,19 @@ export class TestSeriesController {
   }
 
   @Post()
-  createSeries(@Req() req: AuthenticatedRequest, @Body() body: CreateTestSeriesDto) {
-    return this.service.createSeries(req.user.profileId, body);
+  createSeries(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.service.createSeries(
+      req.user.profileId,
+      parseCreateTestSeriesDto(body),
+    );
   }
 
   @Patch(':id')
   updateSeries(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
-    @Body() body: UpdateTestSeriesDto,
+    @Body() body: unknown,
   ) {
-    return this.service.updateSeries(id, body);
+    return this.service.updateSeries(id, parseUpdateTestSeriesDto(body));
   }
 
   @Delete(':id')
@@ -238,9 +271,13 @@ export class TestSeriesController {
   createTest(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
-    @Body() body: CreateAssessmentTestDto,
+    @Body() body: unknown,
   ) {
-    return this.service.createTest(req.user.profileId, id, body);
+    return this.service.createTest(
+      req.user.profileId,
+      id,
+      parseCreateAssessmentTestDto(body),
+    );
   }
 
   @Get(':id/tests/:testId')
@@ -255,9 +292,9 @@ export class TestSeriesController {
   updateTest(
     @Param('id', new ParseUUIDPipe({ version: '4' })) _seriesId: string,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body: UpdateAssessmentTestDto,
+    @Body() body: unknown,
   ) {
-    return this.service.updateTest(testId, body);
+    return this.service.updateTest(testId, parseUpdateAssessmentTestDto(body));
   }
 
   @Delete(':id/tests/:testId')
@@ -273,34 +310,41 @@ export class TestSeriesController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) _seriesId: string,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body?: DuplicateTestDto,
+    @Body() body?: unknown,
   ) {
-    return this.service.duplicateTest(req.user.profileId, testId, body);
+    return this.service.duplicateTest(
+      req.user.profileId,
+      testId,
+      parseDuplicateTestDto(body),
+    );
   }
 
   @Post(':id/tests-reorder')
   reorderTests(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
-    @Body('orderedTestIds') orderedTestIds: string[],
+    @Body('orderedTestIds') orderedTestIds: unknown,
   ) {
-    return this.service.reorderTests(id, orderedTestIds);
+    const ids = Array.isArray(orderedTestIds)
+      ? orderedTestIds.map((item, i) => assertUuid(item, `orderedTestIds[${i}]`))
+      : [];
+    return this.service.reorderTests(id, ids);
   }
 
   @Put(':id/tests/:testId/questions')
   setTestQuestions(
     @Param('id', new ParseUUIDPipe({ version: '4' })) _seriesId: string,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body: SetTestQuestionsDto,
+    @Body() body: unknown,
   ) {
-    return this.service.setTestQuestions(testId, body);
+    return this.service.setTestQuestions(testId, parseSetTestQuestionsDto(body));
   }
 
   @Put(':id/tests/:testId/blueprint')
   setTestBlueprint(
     @Param('id', new ParseUUIDPipe({ version: '4' })) _seriesId: string,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
-    @Body() body: SetTestBlueprintDto,
+    @Body() body: unknown,
   ) {
-    return this.service.setTestBlueprint(testId, body);
+    return this.service.setTestBlueprint(testId, parseSetTestBlueprintDto(body));
   }
 }

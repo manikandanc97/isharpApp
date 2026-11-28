@@ -99,14 +99,9 @@ describe('StudentPortalService', () => {
     expect(result.student.displayName).toBe('Database Student');
     expect(result.summary.activeQuestions).toBe(4);
     expect(result.courses[0]?.subjects[0]?.questionCount).toBe(4);
-    expect(result.mockTests[0]?.questionCount).toBe(1);
+    expect(result.mockTests).toEqual([]);
     expect(result.recentQuestions[0]).not.toHaveProperty('options');
     expect(result.recentQuestions[0]).not.toHaveProperty('solutionEn');
-    expect(prisma.mockTest.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ isActive: true }),
-      }),
-    );
     expect(prisma.question.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 12 }),
     );

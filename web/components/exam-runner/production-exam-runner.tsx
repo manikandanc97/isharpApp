@@ -66,7 +66,7 @@ export function ProductionExamRunner({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { isFullscreen, toggleFullscreen } = useFullscreenToggle();
-  const { saveStatus, saveAnswer } = useExamAutosave({ attemptId });
+  const { saveStatus, saveAnswer, retryFailedSaves } = useExamAutosave({ attemptId });
 
   // Time tracking per current question
   const currentQuestion: ExamQuestion = questions[currentIndex] || questions[0];
@@ -108,6 +108,7 @@ export function ProductionExamRunner({
     setIsSubmitting(true);
 
     try {
+      await retryFailedSaves();
       const res = await fetch(`/api/exam/attempts/${attemptId}/submit`, {
         method: "POST",
       });
@@ -134,7 +135,7 @@ export function ProductionExamRunner({
       }
       setIsSubmitting(false);
     }
-  }, [attemptId, isSubmitting, onSubmitted]);
+  }, [attemptId, isSubmitting, onSubmitted, retryFailedSaves]);
 
   // Server-synchronized timer
   const { secondsRemaining, isLowTime, markSubmitted } = useExamTimer({

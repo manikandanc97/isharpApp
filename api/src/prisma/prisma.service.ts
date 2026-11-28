@@ -42,7 +42,7 @@ export function databasePoolConfig(connectionString: string): PoolConfig {
   const envMax = parsePoolEnvInt('DATABASE_POOL_MAX', process.env.DATABASE_POOL_MAX);
   const envMin = parsePoolEnvInt('DATABASE_POOL_MIN', process.env.DATABASE_POOL_MIN);
 
-  const max = envMax ?? 1;
+  const max = envMax ?? 5;
   if (max < 1 || max > MAX_SAFE_POOL_LIMIT) {
     throw new Error(
       `DATABASE_POOL_MAX must be between 1 and ${MAX_SAFE_POOL_LIMIT}, received ${max}`,
@@ -60,7 +60,7 @@ export function databasePoolConfig(connectionString: string): PoolConfig {
     connectionString: normalizeDatabaseConnectionString(connectionString),
     max,
     min,
-    connectionTimeoutMillis: 60_000,
+    connectionTimeoutMillis: 15_000,
     idleTimeoutMillis: 30_000,
     maxLifetimeSeconds: 300,
     keepAlive: true,

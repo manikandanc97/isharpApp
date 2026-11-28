@@ -46,11 +46,8 @@ export function ExamHeader({
   onLangChange,
   isFullscreen,
   onToggleFullscreen,
-  attemptedCount: _attemptedCount,
-  totalQuestions: _totalQuestions,
   onOpenMobilePalette,
   onOpenSubmitDialog,
-  onOpenExitDialog: _onOpenExitDialog,
 }: ExamHeaderProps) {
   return (
     <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 py-2 sm:px-6 sm:py-2.5 shadow-2xs z-20">

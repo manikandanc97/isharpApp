@@ -89,6 +89,41 @@ export class ProfilesService {
     });
     if (!roleRecord)
       throw new NotFoundException(`Role ${role} is not configured`);
+    if (role === 'SUPERADMIN' && typeof this.prisma.$transaction === 'function') {
+      return this.prisma.$transaction(async (tx) => {
+        if (typeof tx.$executeRawUnsafe === 'function') {
+          await tx.$executeRawUnsafe(
+            `SELECT pg_advisory_xact_lock(hashtext('role:SUPERADMIN'))`,
+          );
+        }
+        const remainingSuperadmins = await tx.userRole.count({
+          where: { roleId: roleRecord.id },
+        });
+        if (remainingSuperadmins <= 1) {
+          throw new ForbiddenException(
+            'Cannot revoke SUPERADMIN from the last superadmin account',
+          );
+        }
+        return tx.userRole.delete({
+          where: {
+            userProfileId_roleId: {
+              userProfileId: targetProfileId,
+              roleId: roleRecord.id,
+            },
+          },
+        });
+      });
+    }
+    if (role === 'SUPERADMIN') {
+      const remainingSuperadmins = await this.prisma.userRole.count({
+        where: { roleId: roleRecord.id },
+      });
+      if (remainingSuperadmins <= 1) {
+        throw new ForbiddenException(
+          'Cannot revoke SUPERADMIN from the last superadmin account',
+        );
+      }
+    }
     try {
       return await this.prisma.userRole.delete({
         where: {
@@ -120,8 +155,13 @@ export class ProfilesService {
       throw new ForbiddenException('Users cannot change their own roles');
     }
     if (!isRoleName(rawRole)) throw new BadRequestException('Unknown role');
-    const actorIsAdmin =
-      actor.roles.includes('ADMIN') || actor.roles.includes('SUPERADMIN');
+    const actorIsSuperadmin = actor.roles.includes('SUPERADMIN');
+    const actorIsAdmin = actorIsSuperadmin || actor.roles.includes('ADMIN');
+    if (rawRole === 'SUPERADMIN' && !actorIsSuperadmin) {
+      throw new ForbiddenException(
+        'Only SUPERADMIN can assign or revoke the SUPERADMIN role',
+      );
+    }
     if (!actorIsAdmin && rawRole !== 'STUDENT') {
       throw new ForbiddenException(
         'Only ADMIN can assign or revoke privileged roles',
@@ -143,8 +183,13 @@ export class ProfilesService {
     actor: AuthUser,
     targetRoles: string[],
   ): void {
-    const actorIsAdmin =
-      actor.roles.includes('ADMIN') || actor.roles.includes('SUPERADMIN');
+    const actorIsSuperadmin = actor.roles.includes('SUPERADMIN');
+    const actorIsAdmin = actorIsSuperadmin || actor.roles.includes('ADMIN');
+    if (targetRoles.includes('SUPERADMIN') && !actorIsSuperadmin) {
+      throw new ForbiddenException(
+        'Only SUPERADMIN can manage superadmin accounts',
+      );
+    }
     if (
       !actorIsAdmin &&
       targetRoles.some((role) => role === 'ADMIN' || role === 'SUPERADMIN')

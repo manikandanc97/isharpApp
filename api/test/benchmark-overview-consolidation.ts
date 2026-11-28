@@ -22,7 +22,7 @@ async function main() {
 
   // 2. Consolidated query (1 query for counts + 1 for recent = 2 round-trips)
   const t0Consolidated = performance.now();
-  const [countsRaw, recent] = await Promise.all([
+  const [countsRaw, _recent] = await Promise.all([
     prisma.$queryRaw<Array<{
       users: number;
       active_users: number;

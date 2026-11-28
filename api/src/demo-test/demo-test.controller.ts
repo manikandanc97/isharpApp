@@ -15,10 +15,15 @@ import { DemoOtpService } from './demo-otp.service.js';
 import { DemoTestConfigurationService } from './demo-test-configuration.service.js';
 import { SlidingWindowRateLimiter } from './demo-test-rate-limit.helper.js';
 import {
-  DemoTestService,
-  type SaveDemoAnswerInput,
-  type StartDemoAttemptInput,
-} from './demo-test.service.js';
+  parseOtpRequestDto,
+  parseOtpResendDto,
+  parseOtpVerifyDto,
+  parseSaveDemoAnswerDto,
+  parseStartDemoAttemptDto,
+  parseSubmitDemoAttemptDto,
+  parseTrackCtaDto,
+} from './dto/demo-test.validators.js';
+import { DemoTestService } from './demo-test.service.js';
 
 export const DEMO_SESSION_COOKIE = 'isharp_demo_session';
 
@@ -135,24 +140,20 @@ export class DemoTestController {
   }
 
   @Post('otp/request')
-  requestOtp(
-    @Req() req: Request,
-    @Body() body: { phone?: string; marketingConsent?: boolean },
-  ) {
+  requestOtp(@Req() req: Request, @Body() body: unknown) {
+    const dto = parseOtpRequestDto(body);
     return this.demoOtpService.requestOtp({
-      phone: body?.phone ?? '',
-      marketingConsent: body?.marketingConsent,
+      phone: dto.phone,
+      marketingConsent: dto.marketingConsent,
       requestIp: this.getRequestIp(req),
     });
   }
 
   @Post('otp/resend')
-  resendOtp(
-    @Req() req: Request,
-    @Body() body: { challengeId?: string },
-  ) {
+  resendOtp(@Req() req: Request, @Body() body: unknown) {
+    const dto = parseOtpResendDto(body);
     return this.demoOtpService.resendOtp({
-      challengeId: body?.challengeId ?? '',
+      challengeId: dto.challengeId,
       requestIp: this.getRequestIp(req),
     });
   }
@@ -161,17 +162,13 @@ export class DemoTestController {
   async verifyOtp(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-    @Body()
-    body: {
-      challengeId?: string;
-      otp?: string;
-      marketingConsent?: boolean;
-    },
+    @Body() body: unknown,
   ) {
+    const dto = parseOtpVerifyDto(body);
     const result = await this.demoOtpService.verifyOtp({
-      challengeId: body?.challengeId ?? '',
-      otp: body?.otp ?? '',
-      marketingConsent: body?.marketingConsent,
+      challengeId: dto.challengeId,
+      otp: dto.otp,
+      marketingConsent: dto.marketingConsent,
       requestIp: this.getRequestIp(req),
     });
 
@@ -180,16 +177,14 @@ export class DemoTestController {
   }
 
   @Post('session/logout')
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.demoOtpService.revokeSession(this.extractSessionToken(req));
     this.clearSessionCookie(res);
     return { cleared: true };
   }
 
   @Post('attempts')
-  async startAttempt(
-    @Req() req: Request,
-    @Body() body: StartDemoAttemptInput,
-  ) {
+  async startAttempt(@Req() req: Request, @Body() body: unknown) {
     const session = await this.requireVerifiedSession(req);
     const ip = this.getRequestIp(req);
     this.startLimiter.consume(`${session.visitorId}:${ip}`);
@@ -197,13 +192,7 @@ export class DemoTestController {
     return this.demoTestService.startAttempt({
       visitorId: session.visitorId,
       leadId: session.leadId,
-      input: {
-        subject: body?.subject,
-        language: body?.language,
-        questionCount: body?.questionCount,
-        idempotencyKey: body?.idempotencyKey,
-        isPreview: false,
-      },
+      input: parseStartDemoAttemptDto(body),
     });
   }
 
@@ -220,22 +209,27 @@ export class DemoTestController {
   async saveAnswer(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Req() req: Request,
-    @Body() body: SaveDemoAnswerInput,
+    @Body() body: unknown,
   ) {
     const session = await this.requireVerifiedSession(req);
-    return this.demoTestService.saveAnswer(id, session.visitorId, body);
+    return this.demoTestService.saveAnswer(
+      id,
+      session.visitorId,
+      parseSaveDemoAnswerDto(body),
+    );
   }
 
   @Post('attempts/:id/submit')
   async submitAttempt(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Req() req: Request,
-    @Body() body?: { answers?: Record<string, SaveDemoAnswerInput> },
+    @Body() body?: unknown,
   ) {
     const session = await this.requireVerifiedSession(req);
     const ip = this.getRequestIp(req);
     this.submitLimiter.consume(`${session.visitorId}:${ip}`);
-    return this.demoTestService.submitAttempt(id, session.visitorId, body?.answers);
+    const dto = parseSubmitDemoAttemptDto(body);
+    return this.demoTestService.submitAttempt(id, session.visitorId, dto.answers);
   }
 
   @Post('attempts/:id/abandon')
@@ -248,15 +242,13 @@ export class DemoTestController {
   }
 
   @Post('events/cta')
-  async trackCta(
-    @Req() req: Request,
-    @Body() body: { ctaName?: string; attemptId?: string },
-  ) {
+  async trackCta(@Req() req: Request, @Body() body: unknown) {
     const session = await this.requireVerifiedSession(req);
+    const dto = parseTrackCtaDto(body);
     return this.demoTestService.trackCtaEvent(
       session.visitorId,
-      body?.ctaName || 'unknown',
-      body?.attemptId,
+      dto.ctaName,
+      dto.attemptId,
     );
   }
 }

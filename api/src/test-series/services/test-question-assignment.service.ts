@@ -92,6 +92,15 @@ export class TestQuestionAssignmentService {
       );
     }
 
+    const unsupportedQuestions = dbQuestions.filter(
+      (q) => q.type === 'MULTIPLE_CORRECT',
+    );
+    if (unsupportedQuestions.length > 0) {
+      throw new BadRequestException(
+        `Questions with type MULTIPLE_CORRECT are not yet supported by the examination engine (${unsupportedQuestions.map((q) => q.externalId).join(', ')})`,
+      );
+    }
+
     const byId = new Map(dbQuestions.map((q) => [q.id, q]));
 
     await this.prisma.$transaction(async (tx) => {

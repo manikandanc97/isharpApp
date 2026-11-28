@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/shared/feedback/confirm-dialog";
 import { api } from "./admin-api";
 import { LightLuxuryPanel } from "./admin-helpers";
 import { InternalStudentManager } from "./internal-student-manager";
@@ -49,6 +50,8 @@ export function StudentsSection({
   onError,
 }: StudentsSectionProps) {
   const [deletingRosterId, setDeletingRosterId] = useState<string | null>(null);
+  const [confirmDeleteStudent, setConfirmDeleteStudent] =
+    useState<InternalStudent | null>(null);
   const [editingRosterStudent, setEditingRosterStudent] =
     useState<InternalStudent | null>(null);
   const [detailsUser, setDetailsUser] = useState<User | null>(null);
@@ -73,14 +76,14 @@ export function StudentsSection({
     onError,
   });
 
-  async function deleteRosterStudent(student: InternalStudent) {
+  function deleteRosterStudent(student: InternalStudent) {
+    setConfirmDeleteStudent(student);
+  }
+
+  async function executeDeleteRosterStudent() {
+    const student = confirmDeleteStudent;
+    if (!student || deletingRosterId) return;
     const label = student.fullName || student.email || student.studentId;
-    if (
-      !window.confirm(
-        `Delete ${label} from the internal student roster? This permanently removes the database record.`,
-      )
-    )
-      return;
 
     setDeletingRosterId(student.id);
     try {
@@ -92,6 +95,7 @@ export function StudentsSection({
       );
       onRosterDeleted(student.id);
       onNotice(`${label} was removed from the internal student roster.`);
+      setConfirmDeleteStudent(null);
     } catch (error) {
       onError(
         error instanceof Error ? error.message : "Student could not be deleted",
@@ -187,6 +191,22 @@ export function StudentsSection({
         converting={converting}
         onConfirm={() => void convertStudent()}
         onClose={() => setConversionUser(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteStudent)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteStudent(null);
+        }}
+        onConfirm={executeDeleteRosterStudent}
+        isLoading={Boolean(deletingRosterId)}
+        title="Remove Internal Student?"
+        description={
+          confirmDeleteStudent
+            ? `Delete ${confirmDeleteStudent.fullName || confirmDeleteStudent.email || confirmDeleteStudent.studentId} from the internal student roster? This permanently removes the database record.`
+            : ""
+        }
+        confirmLabel="Delete Student"
       />
     </LightLuxuryPanel>
   );

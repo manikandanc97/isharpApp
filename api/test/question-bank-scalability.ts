@@ -49,7 +49,7 @@ async function runScaleTest() {
       'aaaaaaa4-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'aaaaaaa5-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     ];
-    const difficulties = ['EASY', 'MEDIUM', 'HARD'];
+    const _difficulties = ['EASY', 'MEDIUM', 'HARD'];
 
     const testScales = [10_000, 25_000, 50_000];
 
@@ -81,36 +81,36 @@ async function runScaleTest() {
 
       // 1. Pagination benchmark
       const t0Page = performance.now();
-      const p1 = await client.query('EXPLAIN ANALYZE SELECT * FROM benchmark_questions ORDER BY updated_at DESC LIMIT 20 OFFSET 0;');
+      await client.query('EXPLAIN ANALYZE SELECT * FROM benchmark_questions ORDER BY updated_at DESC LIMIT 20 OFFSET 0;');
       const page1Time = performance.now() - t0Page;
 
       const t0DeepPage = performance.now();
-      const pDeep = await client.query('EXPLAIN ANALYZE SELECT * FROM benchmark_questions ORDER BY updated_at DESC LIMIT 20 OFFSET 5000;');
+      await client.query('EXPLAIN ANALYZE SELECT * FROM benchmark_questions ORDER BY updated_at DESC LIMIT 20 OFFSET 5000;');
       const deepPageTime = performance.now() - t0DeepPage;
 
       // 2. Subject filter benchmark
       const t0Subj = performance.now();
-      const pSubj = await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE course_subject_id = '${sampleSubjects[0]}'::uuid LIMIT 20;`);
+      await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE course_subject_id = '${sampleSubjects[0]}'::uuid LIMIT 20;`);
       const subjTime = performance.now() - t0Subj;
 
       // 3. Chapter filter benchmark (only chapter, not leading subject)
       const t0Chap = performance.now();
-      const pChap = await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE chapter_id = '${sampleChapters[0]}'::uuid LIMIT 20;`);
+      await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE chapter_id = '${sampleChapters[0]}'::uuid LIMIT 20;`);
       const chapTime = performance.now() - t0Chap;
 
       // 4. Difficulty filter benchmark (only difficulty, not leading type)
       const t0Diff = performance.now();
-      const pDiff = await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE difficulty = 'HARD' LIMIT 20;`);
+      await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE difficulty = 'HARD' LIMIT 20;`);
       const diffTime = performance.now() - t0Diff;
 
       // 5. Text search benchmark (ILIKE wildcard)
       const t0Text = performance.now();
-      const pText = await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE text_en ILIKE '%thermodynamics%' LIMIT 20;`);
+      await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE text_en ILIKE '%thermodynamics%' LIMIT 20;`);
       const textTime = performance.now() - t0Text;
 
       // 6. Question detail retrieval (Primary key / External ID lookup)
       const t0Detail = performance.now();
-      const pDetail = await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE external_id = 'SCALE-Q-500';`);
+      await client.query(`EXPLAIN ANALYZE SELECT * FROM benchmark_questions WHERE external_id = 'SCALE-Q-500';`);
       const detailTime = performance.now() - t0Detail;
 
       console.log(`Results for ${scale.toLocaleString()} questions:`);

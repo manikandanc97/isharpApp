@@ -43,7 +43,7 @@ async function testWorkerLoad(
   let errors = 0;
   let remaining = totalRequests;
 
-  const memBefore = process.memoryUsage().heapUsed / 1024 / 1024;
+  const _memBefore = process.memoryUsage().heapUsed / 1024 / 1024;
   const tStart = performance.now();
 
   const worker = async () => {
@@ -54,7 +54,7 @@ async function testWorkerLoad(
         await fn();
         latencies.push(performance.now() - t0);
         successful++;
-      } catch (err) {
+      } catch {
         errors++;
       }
     }

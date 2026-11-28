@@ -160,14 +160,15 @@ export class StudentTestQueryService {
           attemptCount: completedAttempts.length,
           activeAttemptId: activeAttempt?.id ?? null,
           availabilityStatus,
-          latestResult: latestResult
-            ? {
-                score: latestResult.totalMarksScored,
-                maxMarks: latestResult.maxMarks,
-                percentage: latestResult.percentage,
-                accuracy: latestResult.accuracyPercentage,
-              }
-            : null,
+          latestResult:
+            t.showResultsImmediately && latestResult
+              ? {
+                  score: latestResult.totalMarksScored,
+                  maxMarks: latestResult.maxMarks,
+                  percentage: latestResult.percentage,
+                  accuracy: latestResult.accuracyPercentage,
+                }
+              : null,
         };
       });
   }

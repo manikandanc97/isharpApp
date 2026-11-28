@@ -14,7 +14,6 @@ export interface UseQuestionBankFiltersOptions {
 
 export function useQuestionBankFilters({
   questions,
-  busy: _busy = false,
   initialSubject = "PHYSICS",
   initialTab = "bank",
 }: UseQuestionBankFiltersOptions) {

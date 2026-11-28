@@ -71,6 +71,7 @@ export class DemoTestConfigurationService {
       where: {
         isActive: true,
         isRestrictedForDemo: false,
+        type: { not: 'MULTIPLE_CORRECT' },
         assessmentQuestions: {
           none: {
             assessmentTest: {

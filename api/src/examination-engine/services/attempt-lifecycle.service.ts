@@ -6,8 +6,15 @@ import {
 } from '@nestjs/common';
 import {
   ExamDeliveryMode,
+  type Prisma,
   TestAttemptStatus,
 } from '../../generated/prisma/client.js';
+import { assertStudentLearningAccess } from '../../auth/student-learning-access.policy.js';
+import {
+  QUESTION_SNAPSHOT_VERSION,
+  buildImmutableQuestionSnapshot,
+  readQuestionSnapshot,
+} from '../../common/utils/question-snapshot.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AutosaveAnswerDto } from '../dto/examination.dto.js';
 import {
@@ -39,7 +46,7 @@ export class AttemptLifecycleService {
   async startOrResumeAttempt(
     profileId: string | null,
     testId: string,
-    clientInfo?: { ip?: string; userAgent?: string },
+    clientInfo?: { ip?: string; userAgent?: string; isAdmin?: boolean },
   ) {
     assertStudentProfileId(profileId);
 
@@ -101,7 +108,13 @@ export class AttemptLifecycleService {
       }),
       this.prisma.institutionMembership.findUnique({
         where: { userId: profileId },
-        select: { id: true },
+        select: {
+          id: true,
+          status: true,
+          studentCategory: true,
+          paymentStatus: true,
+          paidAccessUntil: true,
+        },
       }),
       this.prisma.assessmentTest.findUnique({
         where: { id: testId },
@@ -120,6 +133,10 @@ export class AttemptLifecycleService {
         },
       }),
     ]);
+
+    if (!clientInfo?.isAdmin) {
+      assertStudentLearningAccess(membership);
+    }
 
     if (pastAttemptsCount >= test.maxAttempts) {
       throw new BadRequestException(
@@ -143,7 +160,11 @@ export class AttemptLifecycleService {
 
     const randomSeed = generateSecureSeed();
     const durationMs = test.durationMinutes * 60 * 1000;
-    const expiresAt = new Date(Date.now() + durationMs);
+    const rawExpiresAt = new Date(now.getTime() + durationMs);
+    const expiresAt =
+      test.availableUntil && test.availableUntil < rawExpiresAt
+        ? test.availableUntil
+        : rawExpiresAt;
 
     const questionItems = test.randomizeQuestions
       ? secureShuffle(assignedQuestions)
@@ -197,6 +218,7 @@ export class AttemptLifecycleService {
           attemptNumber: txAttemptCount + 1,
           mode: ExamDeliveryMode.ONLINE,
           status: TestAttemptStatus.IN_PROGRESS,
+          hasNegativeMarking: Boolean(test.hasNegativeMarking),
           startedAt: now,
           expiresAt,
           randomSeed,
@@ -214,6 +236,8 @@ export class AttemptLifecycleService {
         correctMarks: number;
         negativeMarks: number;
         isDropped: boolean;
+        questionSnapshot: Prisma.InputJsonValue;
+        snapshotVersion: number;
       }> = [];
       const optionMappingsData: Array<{
         attemptQuestionId: string;
@@ -225,6 +249,15 @@ export class AttemptLifecycleService {
       for (let i = 0; i < questionItems.length; i++) {
         const item = questionItems[i];
         const attemptQuestionId = randomUUID();
+        const questionSnapshot = buildImmutableQuestionSnapshot(
+          item.question,
+          {
+            correctMarks: item.correctMarks,
+            negativeMarks: item.negativeMarks,
+            hasNegativeMarking: Boolean(test.hasNegativeMarking),
+          },
+          now,
+        );
         attemptQuestionsData.push({
           id: attemptQuestionId,
           attemptId: attempt.id,
@@ -234,6 +267,8 @@ export class AttemptLifecycleService {
           correctMarks: item.correctMarks,
           negativeMarks: item.negativeMarks,
           isDropped: item.isDropped,
+          questionSnapshot: questionSnapshot as unknown as Prisma.InputJsonValue,
+          snapshotVersion: QUESTION_SNAPSHOT_VERSION,
         });
 
         const optionMappings = createOptionMappings(
@@ -323,12 +358,22 @@ export class AttemptLifecycleService {
 
     assertAttemptOwnership(attempt, profileId);
 
+    if (attempt.status !== TestAttemptStatus.IN_PROGRESS) {
+      return {
+        attemptId: attempt.id,
+        testId: attempt.assessmentTestId,
+        status: attempt.status,
+      };
+    }
+
     const now = new Date();
-    if (
-      attempt.status === TestAttemptStatus.IN_PROGRESS &&
-      attempt.expiresAt < now
-    ) {
-      return this.submission.autoSubmitExpiredAttempt(attempt.id);
+    if (attempt.expiresAt < now) {
+      await this.submission.autoSubmitExpiredAttempt(attempt.id);
+      return {
+        attemptId: attempt.id,
+        testId: attempt.assessmentTestId,
+        status: TestAttemptStatus.EVALUATED,
+      };
     }
 
     return formatSanitizedAttempt(attempt, attempt.assessmentTest);
@@ -372,6 +417,10 @@ export class AttemptLifecycleService {
           questionId: dto.questionId,
         },
       },
+      include: {
+        question: { select: { type: true } },
+        optionMappings: { select: { canonicalOptionId: true } },
+      },
     });
 
     if (!attemptQuestion) {
@@ -379,6 +428,50 @@ export class AttemptLifecycleService {
         'Question does not belong to this examination attempt',
       );
     }
+
+    const snapshot = readQuestionSnapshot(
+      (attemptQuestion as { questionSnapshot?: unknown }).questionSnapshot,
+    );
+    const questionType = snapshot?.type ?? attemptQuestion.question?.type;
+    if (questionType === 'NUMERICAL' && dto.selectedOptionId) {
+      throw new BadRequestException(
+        'Numerical questions do not accept option selections',
+      );
+    }
+    if (questionType && questionType !== 'NUMERICAL' && dto.numericalAnswer) {
+      throw new BadRequestException(
+        'Multiple-choice questions do not accept numerical answers',
+      );
+    }
+
+    if (dto.selectedOptionId) {
+      const allowedIds = new Set(
+        (attemptQuestion.optionMappings ?? []).map((m) => m.canonicalOptionId),
+      );
+      if (allowedIds.size > 0) {
+        if (!allowedIds.has(dto.selectedOptionId)) {
+          throw new BadRequestException(
+            'Selected option does not belong to this question',
+          );
+        }
+      } else {
+        const option = await this.prisma.questionOption.findFirst({
+          where: { id: dto.selectedOptionId, questionId: dto.questionId },
+          select: { id: true },
+        });
+        if (!option) {
+          throw new BadRequestException(
+            'Selected option does not belong to this question',
+          );
+        }
+      }
+    }
+
+    const hasAnswerValue = Boolean(
+      dto.selectedOptionId || dto.numericalAnswer?.trim(),
+    );
+    const clearingAnswer =
+      dto.selectedOptionId === null || dto.numericalAnswer === null;
 
     const saved = await this.prisma.attemptAnswer.upsert({
       where: {
@@ -395,7 +488,7 @@ export class AttemptLifecycleService {
         isMarkedForReview: dto.isMarkedForReview ?? false,
         isVisited: dto.isVisited !== false,
         timeSpentSeconds: dto.timeSpentSeconds ?? 0,
-        answeredAt: dto.selectedOptionId ? now : null,
+        answeredAt: hasAnswerValue ? now : null,
       },
       update: {
         selectedOptionId:
@@ -411,7 +504,7 @@ export class AttemptLifecycleService {
         isVisited: dto.isVisited !== undefined ? dto.isVisited : undefined,
         timeSpentSeconds:
           dto.timeSpentSeconds !== undefined ? dto.timeSpentSeconds : undefined,
-        answeredAt: dto.selectedOptionId ? now : undefined,
+        answeredAt: hasAnswerValue ? now : clearingAnswer ? null : undefined,
       },
     });
 

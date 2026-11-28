@@ -15,6 +15,7 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/auth-user.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
+import { parsePaginationQuery } from '../common/utils/request-validation.util.js';
 import { InstitutionMembershipsService } from '../institution-memberships/institution-memberships.service.js';
 import { AdminService } from './admin.service.js';
 
@@ -33,13 +34,33 @@ export class AdminController {
   }
 
   @Get('users')
-  users(@Query('query') query?: string) {
-    return this.admin.listUsers(query);
+  users(
+    @Query('query') query?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pagination =
+      page !== undefined || limit !== undefined
+        ? parsePaginationQuery(page, limit, 50, 100)
+        : undefined;
+    return this.admin.listUsers(query, pagination);
   }
 
   @Get('internal-students')
-  internalStudents() {
-    return this.admin.listInternalStudents();
+  internalStudents(
+    @Query('query') query?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pagination =
+      page !== undefined || limit !== undefined
+        ? parsePaginationQuery(page, limit, 50, 100)
+        : undefined;
+    return this.admin.listInternalStudents({
+      query,
+      page: pagination?.page,
+      limit: pagination?.limit,
+    });
   }
 
   @Post('internal-students')
@@ -124,5 +145,71 @@ export class AdminController {
     @Body() body: unknown,
   ) {
     return this.admin.updateCourse(id, body);
+  }
+
+  @Get('results')
+  results(@Query('page') page?: string, @Query('limit') limit?: string) {
+    const pagination =
+      page !== undefined || limit !== undefined
+        ? parsePaginationQuery(page, limit, 50, 100)
+        : undefined;
+    return this.admin.getResultsOverview(pagination);
+  }
+
+  @Get('settings')
+  getSettings() {
+    return this.admin.getSystemSettings();
+  }
+
+  @Patch('settings')
+  @Roles('SUPERADMIN')
+  updateSettings(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateSystemSettings(request.user, body, request.ip);
+  }
+
+  @Get('roles')
+  listRoles() {
+    return this.admin.listRoles();
+  }
+
+  @Post('roles')
+  @Roles('SUPERADMIN')
+  createRole(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    return this.admin.createRole(request.user, body, request.ip);
+  }
+
+  @Patch('roles/:id')
+  @Roles('SUPERADMIN')
+  updateRole(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateRole(request.user, id, body, request.ip);
+  }
+
+  @Delete('roles/:id')
+  @Roles('SUPERADMIN')
+  deleteRole(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    return this.admin.deleteRole(request.user, id, request.ip);
+  }
+
+  @Get('audit-logs')
+  auditLogs(
+    @Query('module') module?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pagination =
+      page !== undefined || limit !== undefined
+        ? parsePaginationQuery(page, limit, 50, 100)
+        : undefined;
+    return this.admin.listAuditLogs(module, pagination);
   }
 }

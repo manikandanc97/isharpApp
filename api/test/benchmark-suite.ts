@@ -51,7 +51,7 @@ async function runBenchmark(
         await fn();
         latencies.push(performance.now() - start);
         successful++;
-      } catch (err) {
+      } catch {
         errors++;
       }
     }

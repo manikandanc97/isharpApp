@@ -120,10 +120,16 @@ export class QuestionBankService {
         : never,
       include: {
         options: { orderBy: { position: 'asc' } },
-        chapter: true,
-        courseSubject: { include: { course: true, subject: true } },
+        chapter: { select: { id: true, title: true } },
+        courseSubject: {
+          select: {
+            id: true,
+            course: { select: { id: true, code: true, title: true } },
+            subject: { select: { id: true, code: true, name: true } },
+          },
+        },
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       skip,
       take: limit,
     });

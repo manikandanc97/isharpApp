@@ -1,3 +1,4 @@
+import { resolveSnapshotOrLegacy } from '../../common/utils/question-snapshot.util.js';
 import type {
   AttemptQuestionEvaluationInput,
   EvaluationResultSummary,
@@ -10,6 +11,8 @@ export interface EvaluatableAttemptQuestion {
   correctMarks: number;
   negativeMarks: number;
   isDropped: boolean;
+  questionSnapshot?: unknown;
+  snapshotVersion?: number | null;
   question: {
     numericalAnswer?: string | null;
     options: Array<{ id: string; isCorrect: boolean }>;
@@ -25,6 +28,8 @@ export interface ExistingAttemptAnswerRef {
 
 /**
  * Maps attempt questions and saved answers into scoring engine inputs.
+ * Prefers immutable `questionSnapshot` when present; falls back to `question`
+ * only for legacy pre-snapshot attempts.
  */
 export function buildAttemptQuestionEvalInputs(
   questions: EvaluatableAttemptQuestion[],
@@ -32,20 +37,23 @@ export function buildAttemptQuestionEvalInputs(
 ): AttemptQuestionEvaluationInput[] {
   return questions.map((aq) => {
     const ans = answersByQuestionId.get(aq.questionId);
-    const correctOpt = aq.question.options.find((o) => o.isCorrect);
+    const snap = resolveSnapshotOrLegacy(aq.questionSnapshot, aq.snapshotVersion);
+    const options = snap ? snap.options : aq.question.options;
+    const correctOpt = options.find((o) => o.isCorrect);
 
     return {
       questionId: aq.questionId,
       position: aq.position,
       section: aq.section,
-      correctMarks: aq.correctMarks,
-      negativeMarks: aq.negativeMarks,
+      correctMarks: snap?.correctMarks ?? aq.correctMarks,
+      negativeMarks: snap?.negativeMarks ?? aq.negativeMarks,
       isDropped: aq.isDropped,
       selectedOptionId: ans?.selectedOptionId,
       numericalAnswer: ans?.numericalAnswer,
       canonicalCorrectOptionId: correctOpt?.id || null,
-      canonicalNumericalAnswer: aq.question.numericalAnswer || null,
-      subjectCode: aq.question.courseSubject?.subject?.code,
+      canonicalNumericalAnswer:
+        (snap ? snap.numericalAnswer : aq.question.numericalAnswer) || null,
+      subjectCode: snap?.subjectCode ?? aq.question.courseSubject?.subject?.code,
     };
   });
 }

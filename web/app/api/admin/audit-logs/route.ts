@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auditLogsStore } from "@/lib/audit-logs-store";
+import { ApiClientError } from "@/lib/api-client";
+import { getNestApiClient } from "@/lib/nest-api";
 import { getRequestAccessToken } from "@/lib/server-access-token";
 
 export async function GET(request: NextRequest) {
@@ -8,36 +9,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Authentication required" }, { status: 401 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const moduleFilter = searchParams.get("module") || undefined;
-
-  const logs = auditLogsStore.getLogs(moduleFilter);
-  return NextResponse.json(logs);
-}
-
-export async function POST(request: NextRequest) {
-  const token = await getRequestAccessToken(request);
-  if (!token) {
-    return NextResponse.json({ message: "Authentication required" }, { status: 401 });
-  }
-
+  const search = request.nextUrl.search;
   try {
-    const body = await request.json();
-    const created = auditLogsStore.logAction({
-      actorEmail: body.actorEmail || "admin@isharpacademy.in",
-      actorRole: body.actorRole || "ADMIN",
-      action: body.action || "GENERIC_ACTION",
-      module: body.module || "SETTINGS",
-      targetEntityId: body.targetEntityId || null,
-      targetEntityName: body.targetEntityName || null,
-      details: body.details || "",
-      ipAddress: "127.0.0.1",
+    const logs = await getNestApiClient().request(
+      `/api/admin/audit-logs${search}`,
+      {
+        method: "GET",
+        accessToken: token,
+        cache: "no-store",
+      },
+    );
+    return NextResponse.json(logs, {
+      headers: { "Cache-Control": "no-store, private" },
     });
-    return NextResponse.json(created, { status: 201 });
-  } catch (err) {
+  } catch (error) {
+    const status = error instanceof ApiClientError ? error.status : 503;
     return NextResponse.json(
-      { message: err instanceof Error ? err.message : "Failed to record audit log" },
-      { status: 400 }
+      { message: error instanceof Error ? error.message : "Failed to load audit logs" },
+      { status },
     );
   }
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ApiClientError } from "@/lib/api-client";
+import { getNestApiClient } from "@/lib/nest-api";
 import { getRequestAccessToken } from "@/lib/server-access-token";
-import { rolesStore } from "@/lib/roles-store";
-import { auditLogsStore } from "@/lib/audit-logs-store";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,23 +15,24 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
-    const updated = rolesStore.updateRole(id, body);
-
-    auditLogsStore.logAction({
-      actorEmail: "admin@isharp.edu",
-      actorRole: "ADMIN",
-      action: "ROLE_UPDATED",
-      module: "ROLES",
-      targetEntityId: updated.id,
-      targetEntityName: updated.name,
-      details: `Updated permissions and metadata for ${updated.title} (${updated.name})`,
+    const updated = await getNestApiClient().request(
+      `/api/admin/roles/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        accessToken: token,
+        body,
+        cache: "no-store",
+      },
+    );
+    return NextResponse.json(updated, {
+      headers: { "Cache-Control": "no-store, private" },
     });
-
-    return NextResponse.json(updated);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to update role";
-    const status = message === "Role not found" ? 404 : 400;
-    return NextResponse.json({ message }, { status });
+  } catch (error) {
+    const status = error instanceof ApiClientError ? error.status : 400;
+    return NextResponse.json(
+      { message: error instanceof Error ? error.message : "Failed to update role" },
+      { status },
+    );
   }
 }
 
@@ -46,27 +47,22 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    const deleted = rolesStore.deleteRole(id);
-
-    auditLogsStore.logAction({
-      actorEmail: "admin@isharp.edu",
-      actorRole: "ADMIN",
-      action: "ROLE_DELETED",
-      module: "ROLES",
-      targetEntityId: deleted.id,
-      targetEntityName: deleted.name,
-      details: `Deleted custom role ${deleted.title} (${deleted.name})`,
+    const deleted = await getNestApiClient().request(
+      `/api/admin/roles/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        accessToken: token,
+        cache: "no-store",
+      },
+    );
+    return NextResponse.json(deleted, {
+      headers: { "Cache-Control": "no-store, private" },
     });
-
-    return NextResponse.json({ deleted: true, id: deleted.id });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to delete role";
-    const status =
-      message === "Role not found"
-        ? 404
-        : message.includes("cannot be deleted")
-          ? 403
-          : 400;
-    return NextResponse.json({ message }, { status });
+  } catch (error) {
+    const status = error instanceof ApiClientError ? error.status : 400;
+    return NextResponse.json(
+      { message: error instanceof Error ? error.message : "Failed to delete role" },
+      { status },
+    );
   }
 }

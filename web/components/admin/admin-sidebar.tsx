@@ -29,7 +29,6 @@ export function AdminSidebar({
   sidebarOpen,
   onCloseSidebar,
   section,
-  onNavigate: _onNavigate,
   pendingNotificationCount,
   administratorLabel,
   session,
@@ -141,10 +140,12 @@ export function AdminSidebar({
               </div>
             </div>
             <button
+              type="button"
               onClick={onOpenLogoutDialog}
               disabled={signingOut}
               title="Sign out securely"
-              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-400 transition hover:bg-white hover:text-red-600 hover:shadow-xs"
+              aria-label="Sign out securely"
+              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-400 transition hover:bg-white hover:text-red-600 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
             >
               {signingOut ? (
                 <LoaderCircle className="size-4 animate-spin" />

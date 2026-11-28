@@ -19,7 +19,7 @@ export class StudentDashboardService {
     }
 
     const now = new Date();
-    const [profile, courses, mockTests, recentQuestions, summary] =
+    const [profile, courses, recentQuestions, summary] =
       await Promise.all([
         this.prisma.userProfile.findUnique({
           where: { id: profileId },
@@ -72,26 +72,6 @@ export class StudentDashboardService {
             },
           },
           orderBy: { title: 'asc' },
-        }),
-        this.prisma.mockTest.findMany({
-          where: {
-            isActive: true,
-            OR: [{ availableUntil: null }, { availableUntil: { gte: now } }],
-          },
-          select: {
-            id: true,
-            code: true,
-            title: true,
-            description: true,
-            durationMinutes: true,
-            totalMarks: true,
-            instructionsEn: true,
-            instructionsTa: true,
-            scheduledAt: true,
-            availableUntil: true,
-            _count: { select: { questions: true } },
-          },
-          orderBy: [{ scheduledAt: 'asc' }, { createdAt: 'desc' }],
         }),
         this.prisma.question.findMany({
           where: {
@@ -155,12 +135,6 @@ export class StudentDashboardService {
               OR: [{ chapterId: null }, { chapter: { isActive: true } }],
             },
           }),
-          this.prisma.mockTest.count({
-            where: {
-              isActive: true,
-              OR: [{ availableUntil: null }, { availableUntil: { gte: now } }],
-            },
-          }),
         ]),
       ]);
 
@@ -168,9 +142,10 @@ export class StudentDashboardService {
       throw new ForbiddenException('Student access record is required');
     }
 
-    const [publishedAssessmentTests, seriesList] = await Promise.all([
+    const [publishedAssessmentTests, seriesList, analytics] = await Promise.all([
       this.testQuery.getPublishedAssessmentTests(profileId),
       this.testQuery.fetchActiveTestSeries(),
+      this.computeStudentAnalytics(profileId),
     ]);
     const publishedTestSeries = this.testQuery.groupTestsIntoSeries(
       seriesList,
@@ -179,53 +154,36 @@ export class StudentDashboardService {
 
     const [activeCourses, activeSubjects, activeChapters, activeQuestions] =
       summary;
-    const publishedMocksCount =
-      publishedAssessmentTests.length > 0
-        ? publishedAssessmentTests.length
-        : summary[4];
+    const publishedMocksCount = publishedAssessmentTests.length;
 
-    const mappedTests =
-      publishedAssessmentTests.length > 0
-        ? publishedAssessmentTests.map((t) => ({
-            id: t.id,
-            code: t.code,
-            title: t.title,
-            description:
-              t.description || `${t.seriesTitle} - ${t.categoryName}`,
-            durationMinutes: t.durationMinutes,
-            totalMarks: t.totalMarks,
-            instructionsEn: t.instructionsEn,
-            instructionsTa: t.instructionsTa,
-            scheduledAt: t.scheduledAt,
-            availableUntil: t.availableUntil,
-            questionCount: t.questionCount,
-            testType: t.testType,
-            seriesId: t.seriesId,
-            seriesTitle: t.seriesTitle,
-            categoryId: t.categoryId,
-            categoryName: t.categoryName,
-            subjects: t.subjects,
-            attemptCount: t.attemptCount,
-            maxAttempts: t.maxAttempts,
-            activeAttemptId: t.activeAttemptId,
-            availabilityStatus: t.availabilityStatus,
-            latestResult: t.latestResult,
-          }))
-        : mockTests.map(({ _count, ...test }) => ({
-            ...test,
-            scheduledAt: test.scheduledAt?.toISOString() ?? null,
-            availableUntil: test.availableUntil?.toISOString() ?? null,
-            questionCount: _count.questions,
-            testType: 'FULL_SYLLABUS',
-            seriesId: null,
-            seriesTitle: null,
-            categoryName: 'General',
-            attemptCount: 0,
-            maxAttempts: 1,
-            activeAttemptId: null,
-            availabilityStatus: 'LIVE',
-            latestResult: null,
-          }));
+    const mappedTests = publishedAssessmentTests.map((t) => ({
+      id: t.id,
+      code: t.code,
+      title: t.title,
+      description:
+        t.description || `${t.seriesTitle} - ${t.categoryName}`,
+      durationMinutes: t.durationMinutes,
+      totalMarks: t.totalMarks,
+      hasNegativeMarking: t.hasNegativeMarking,
+      correctMarks: t.correctMarks,
+      negativeMarks: t.negativeMarks,
+      instructionsEn: t.instructionsEn,
+      instructionsTa: t.instructionsTa,
+      scheduledAt: t.scheduledAt,
+      availableUntil: t.availableUntil,
+      questionCount: t.questionCount,
+      testType: t.testType,
+      seriesId: t.seriesId,
+      seriesTitle: t.seriesTitle,
+      categoryId: t.categoryId,
+      categoryName: t.categoryName,
+      subjects: t.subjects,
+      attemptCount: t.attemptCount,
+      maxAttempts: t.maxAttempts,
+      activeAttemptId: t.activeAttemptId,
+      availabilityStatus: t.availabilityStatus,
+      latestResult: t.latestResult,
+    }));
 
     return {
       student: {
@@ -276,7 +234,204 @@ export class StudentDashboardService {
         course: question.courseSubject.course,
         subject: question.courseSubject.subject,
       })),
+      analytics,
       generatedAt: now.toISOString(),
+    };
+  }
+
+  async computeStudentAnalytics(profileId: string) {
+    const emptyResult = {
+      totalAttempts: 0,
+      releasedResultsCount: 0,
+      withheldResultsCount: 0,
+      averageScore: 0,
+      averagePercentage: 0,
+      highestScore: 0,
+      overallAccuracy: 0,
+      subjectPerformance: {
+        physics: { averageScore: 0, attempts: 0 },
+        chemistry: { averageScore: 0, attempts: 0 },
+        biology: { averageScore: 0, attempts: 0 },
+      },
+      recentResults: [],
+    };
+
+    if (
+      typeof this.prisma.testResult?.findMany !== 'function' ||
+      typeof this.prisma.testAttempt?.count !== 'function'
+    ) {
+      return emptyResult;
+    }
+
+    const releasedWhere = {
+      studentProfileId: profileId,
+      assessmentTest: { showResultsImmediately: true },
+    };
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+
+    if (typeof this.prisma.testResult.aggregate === 'function') {
+      const [totalAttempts, agg, recentRows] = await Promise.all([
+        this.prisma.testAttempt.count({
+          where: {
+            studentProfileId: profileId,
+            status: { in: ['SUBMITTED', 'EVALUATED', 'TIMED_OUT'] },
+          },
+        }),
+        this.prisma.testResult.aggregate({
+          where: releasedWhere,
+          _count: { _all: true },
+          _avg: {
+            totalMarksScored: true,
+            percentage: true,
+            accuracyPercentage: true,
+            physicsScore: true,
+            chemistryScore: true,
+            biologyScore: true,
+          },
+          _max: { totalMarksScored: true },
+        }),
+        this.prisma.testResult.findMany({
+          where: releasedWhere,
+          orderBy: { calculatedAt: 'desc' },
+          take: 10,
+          select: {
+            attemptId: true,
+            totalMarksScored: true,
+            maxMarks: true,
+            percentage: true,
+            accuracyPercentage: true,
+            calculatedAt: true,
+            assessmentTest: { select: { title: true, code: true } },
+          },
+        }),
+      ]);
+
+      const releasedCount = agg._count._all;
+      const withheldResultsCount = Math.max(0, totalAttempts - releasedCount);
+
+      if (releasedCount === 0) {
+        return {
+          ...emptyResult,
+          totalAttempts,
+          withheldResultsCount,
+        };
+      }
+
+      return {
+        totalAttempts,
+        releasedResultsCount: releasedCount,
+        withheldResultsCount,
+        averageScore: round1(agg._avg.totalMarksScored ?? 0),
+        averagePercentage: round1(agg._avg.percentage ?? 0),
+        highestScore: agg._max.totalMarksScored ?? 0,
+        overallAccuracy: round1(agg._avg.accuracyPercentage ?? 0),
+        subjectPerformance: {
+          physics: {
+            averageScore: round1(agg._avg.physicsScore ?? 0),
+            attempts: releasedCount,
+          },
+          chemistry: {
+            averageScore: round1(agg._avg.chemistryScore ?? 0),
+            attempts: releasedCount,
+          },
+          biology: {
+            averageScore: round1(agg._avg.biologyScore ?? 0),
+            attempts: releasedCount,
+          },
+        },
+        recentResults: recentRows.map((r) => ({
+          attemptId: r.attemptId,
+          testTitle: r.assessmentTest.title,
+          testCode: r.assessmentTest.code,
+          score: r.totalMarksScored,
+          maxMarks: r.maxMarks,
+          percentage: round1(r.percentage),
+          accuracy: round1(r.accuracyPercentage),
+          calculatedAt: r.calculatedAt.toISOString(),
+        })),
+      };
+    }
+
+    const [totalAttempts, releasedResults] = await Promise.all([
+      this.prisma.testAttempt.count({
+        where: {
+          studentProfileId: profileId,
+          status: { in: ['SUBMITTED', 'EVALUATED', 'TIMED_OUT'] },
+        },
+      }),
+      this.prisma.testResult.findMany({
+        where: releasedWhere,
+        orderBy: { calculatedAt: 'desc' },
+        take: 50,
+        include: {
+          assessmentTest: { select: { title: true, code: true } },
+        },
+      }),
+    ]);
+
+    const releasedCount = releasedResults.length;
+    const withheldResultsCount = Math.max(0, totalAttempts - releasedCount);
+
+    if (releasedCount === 0) {
+      return {
+        ...emptyResult,
+        totalAttempts,
+        withheldResultsCount,
+      };
+    }
+
+    const avgScore = round1(
+      releasedResults.reduce((s, r) => s + r.totalMarksScored, 0) /
+        releasedCount,
+    );
+    const avgPct = round1(
+      releasedResults.reduce((s, r) => s + r.percentage, 0) / releasedCount,
+    );
+    const highestScore = Math.max(
+      ...releasedResults.map((r) => r.totalMarksScored),
+    );
+    const overallAccuracy = round1(
+      releasedResults.reduce((s, r) => s + r.accuracyPercentage, 0) /
+        releasedCount,
+    );
+
+    const avgSubject = (vals: number[]) =>
+      vals.length > 0
+        ? round1(vals.reduce((a, b) => a + b, 0) / vals.length)
+        : 0;
+
+    return {
+      totalAttempts,
+      releasedResultsCount: releasedCount,
+      withheldResultsCount,
+      averageScore: avgScore,
+      averagePercentage: avgPct,
+      highestScore,
+      overallAccuracy,
+      subjectPerformance: {
+        physics: {
+          averageScore: avgSubject(releasedResults.map((r) => r.physicsScore)),
+          attempts: releasedCount,
+        },
+        chemistry: {
+          averageScore: avgSubject(releasedResults.map((r) => r.chemistryScore)),
+          attempts: releasedCount,
+        },
+        biology: {
+          averageScore: avgSubject(releasedResults.map((r) => r.biologyScore)),
+          attempts: releasedCount,
+        },
+      },
+      recentResults: releasedResults.slice(0, 10).map((r) => ({
+        attemptId: r.attemptId,
+        testTitle: r.assessmentTest.title,
+        testCode: r.assessmentTest.code,
+        score: r.totalMarksScored,
+        maxMarks: r.maxMarks,
+        percentage: round1(r.percentage),
+        accuracy: round1(r.accuracyPercentage),
+        calculatedAt: r.calculatedAt.toISOString(),
+      })),
     };
   }
 }

@@ -55,9 +55,9 @@ describe('databasePoolConfig', () => {
     );
 
     expect(config).toMatchObject({
-      max: 1,
+      max: 5,
       min: 0,
-      connectionTimeoutMillis: 60_000,
+      connectionTimeoutMillis: 15_000,
       idleTimeoutMillis: 30_000,
       maxLifetimeSeconds: 300,
       keepAlive: true,

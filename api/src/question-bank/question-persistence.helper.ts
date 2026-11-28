@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   checkDatabaseQuestionDuplicates,
@@ -316,6 +317,92 @@ export async function persistQuestionRecord(
         });
       }
 
+      let isReferencedInAttempts = false;
+      let hasLegacyUnsnapshottedRefs = false;
+      let existingOptions: Array<{
+        id: string;
+        position: number;
+        isCorrect: boolean;
+      }> = [];
+
+      if (existing) {
+        const [
+          attemptRefCount,
+          demoRefCount,
+          legacyAttemptRefCount,
+          legacyDemoRefCount,
+          dbOptions,
+        ] = await Promise.all([
+          typeof tx.attemptQuestion?.count === 'function'
+            ? tx.attemptQuestion.count({ where: { questionId: existing.id } })
+            : Promise.resolve(0),
+          typeof tx.demoAttemptQuestion?.count === 'function'
+            ? tx.demoAttemptQuestion.count({ where: { questionId: existing.id } })
+            : Promise.resolve(0),
+          typeof tx.attemptQuestion?.count === 'function'
+            ? tx.attemptQuestion.count({
+                where: {
+                  questionId: existing.id,
+                  questionSnapshot: { equals: Prisma.DbNull },
+                },
+              })
+            : Promise.resolve(0),
+          typeof tx.demoAttemptQuestion?.count === 'function'
+            ? tx.demoAttemptQuestion.count({
+                where: {
+                  questionId: existing.id,
+                  questionSnapshot: { equals: Prisma.DbNull },
+                },
+              })
+            : Promise.resolve(0),
+          typeof tx.questionOption?.findMany === 'function'
+            ? tx.questionOption.findMany({
+                where: { questionId: existing.id },
+                orderBy: { position: 'asc' },
+                select: { id: true, position: true, isCorrect: true },
+              })
+            : Promise.resolve([]),
+        ]);
+        isReferencedInAttempts = attemptRefCount > 0 || demoRefCount > 0;
+        hasLegacyUnsnapshottedRefs =
+          legacyAttemptRefCount > 0 || legacyDemoRefCount > 0;
+        existingOptions = dbOptions;
+
+        if (isReferencedInAttempts) {
+          if (existing.type !== type) {
+            throw new BadRequestException(
+              'Cannot change question type for a question already used in examination attempts',
+            );
+          }
+          if (type !== 'NUMERICAL' && existingOptions.length !== options.length) {
+            throw new BadRequestException(
+              'Cannot add or remove options for a question already used in examination attempts',
+            );
+          }
+        }
+
+        if (hasLegacyUnsnapshottedRefs) {
+          if (
+            type === 'NUMERICAL' &&
+            (existing.numericalAnswer ?? null) !== (numericalAnswer ?? null)
+          ) {
+            throw new BadRequestException(
+              'Cannot change numerical answer for a question referenced by legacy un-snapshotted attempts; use Answer Key Audit instead',
+            );
+          }
+          if (type !== 'NUMERICAL') {
+            const answerKeyChanged = existingOptions.some(
+              (opt, idx) => opt.isCorrect !== options[idx]?.isCorrect,
+            );
+            if (answerKeyChanged) {
+              throw new BadRequestException(
+                'Cannot change the correct answer key for a question referenced by legacy un-snapshotted attempts; use Answer Key Audit instead',
+              );
+            }
+          }
+        }
+      }
+
       const { chapterId, createdChapter } = await resolveOrCreateChapterId(
         tx,
         courseSubject,
@@ -338,16 +425,37 @@ export async function persistQuestionRecord(
             },
           });
 
-      await tx.questionOption.deleteMany({
-        where: { questionId: question.id },
-      });
-      if (type !== 'NUMERICAL') {
-        await tx.questionOption.createMany({
-          data: options.map((option) => ({
-            questionId: question.id,
-            ...option,
-          })),
+      if (existing && isReferencedInAttempts) {
+        if (type !== 'NUMERICAL') {
+          for (let idx = 0; idx < existingOptions.length; idx++) {
+            const existingOpt = existingOptions[idx];
+            const nextOpt = options[idx];
+            await tx.questionOption.update({
+              where: { id: existingOpt.id },
+              data: {
+                label: nextOpt.label,
+                textEn: nextOpt.textEn,
+                textTa: nextOpt.textTa,
+                imageUrl: nextOpt.imageUrl,
+                ...(hasLegacyUnsnapshottedRefs
+                  ? {}
+                  : { isCorrect: nextOpt.isCorrect }),
+              },
+            });
+          }
+        }
+      } else {
+        await tx.questionOption.deleteMany({
+          where: { questionId: question.id },
         });
+        if (type !== 'NUMERICAL') {
+          await tx.questionOption.createMany({
+            data: options.map((option) => ({
+              questionId: question.id,
+              ...option,
+            })),
+          });
+        }
       }
 
       if (savePolicy.skipReturnDetails) {

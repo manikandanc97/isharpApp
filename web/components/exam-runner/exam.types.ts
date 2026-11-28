@@ -42,12 +42,16 @@ export interface ExamSubject {
 export interface SanitizedAttemptPayload {
   attemptId: string;
   testId: string;
+  status?: "IN_PROGRESS" | "SUBMITTED" | "TIMED_OUT" | "EVALUATED" | "ABANDONED";
   title: string;
   code: string;
   instructionsEn?: string | null;
   instructionsTa?: string | null;
   durationMinutes: number;
   totalMarks: number;
+  hasNegativeMarking?: boolean;
+  correctMarks?: number;
+  negativeMarks?: number;
   totalQuestions: number;
   startedAt: string;
   expiresAt: string;
@@ -96,6 +100,8 @@ export interface ExamResultReviewItem {
 
 export interface ExamResultPayload {
   attemptId: string;
+  status?: string;
+  resultsWithheld?: boolean;
   test: {
     id: string;
     title: string;
@@ -103,14 +109,17 @@ export interface ExamResultPayload {
     showResultsImmediately: boolean;
     totalMarks: number;
     passingMarks?: number | null;
+    hasNegativeMarking?: boolean;
+    correctMarks?: number;
+    negativeMarks?: number;
   };
-  score: number;
-  maxMarks: number;
-  percentage: number;
-  accuracy: number;
-  correctCount: number;
-  incorrectCount: number;
-  unansweredCount: number;
+  score?: number;
+  maxMarks?: number;
+  percentage?: number;
+  accuracy?: number;
+  correctCount?: number;
+  incorrectCount?: number;
+  unansweredCount?: number;
   physicsScore?: number;
   chemistryScore?: number;
   biologyScore?: number;

@@ -66,7 +66,8 @@ export class AttemptSubmissionService {
         Math.round((now.getTime() - attempt.startedAt.getTime()) / 1000),
       );
 
-    return this.evaluateAndFinalizeAttempt(attempt, now, durationSeconds);
+    await this.evaluateAndFinalizeAttempt(attempt, now, durationSeconds);
+    return this.getAttemptResult(profileId, attemptId);
   }
 
   async autoSubmitExpiredAttempt(attemptId: string) {
@@ -101,6 +102,7 @@ export class AttemptSubmissionService {
       id: string;
       assessmentTestId: string;
       studentProfileId: string;
+      hasNegativeMarking?: boolean;
       assessmentTest: {
         hasNegativeMarking: boolean;
         showResultsImmediately: boolean;
@@ -122,19 +124,37 @@ export class AttemptSubmissionService {
 
     const evaluation = evaluateStudentAttempt(
       evalInputs,
-      attempt.assessmentTest.hasNegativeMarking,
+      attempt.hasNegativeMarking ?? attempt.assessmentTest.hasNegativeMarking,
     );
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.testAttempt.update({
-        where: { id: attempt.id },
-        data: {
-          status: TestAttemptStatus.EVALUATED,
-          submittedAt,
-          durationSeconds,
-          totalScore: evaluation.totalMarksScored,
-        },
-      });
+      if (typeof tx.testAttempt?.updateMany === 'function') {
+        const claimed = await tx.testAttempt.updateMany({
+          where: {
+            id: attempt.id,
+            status: TestAttemptStatus.IN_PROGRESS,
+          },
+          data: {
+            status: TestAttemptStatus.EVALUATED,
+            submittedAt,
+            durationSeconds,
+            totalScore: evaluation.totalMarksScored,
+          },
+        });
+        if (claimed.count === 0) {
+          return null;
+        }
+      } else {
+        await tx.testAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            status: TestAttemptStatus.EVALUATED,
+            submittedAt,
+            durationSeconds,
+            totalScore: evaluation.totalMarksScored,
+          },
+        });
+      }
 
       const existingEvaluated = evaluation.answers.filter((a) =>
         answersByQ.has(a.questionId),
@@ -174,17 +194,6 @@ export class AttemptSubmissionService {
         testId: attempt.assessmentTestId,
         status: TestAttemptStatus.EVALUATED,
         submittedAt: submittedAt.toISOString(),
-        score: evaluation.totalMarksScored,
-        maxMarks: evaluation.maxMarks,
-        percentage: evaluation.percentage,
-        accuracy: evaluation.accuracyPercentage,
-        correctCount: evaluation.correctCount,
-        incorrectCount: evaluation.incorrectCount,
-        unansweredCount: evaluation.unansweredCount,
-        physicsScore: evaluation.physicsScore,
-        chemistryScore: evaluation.chemistryScore,
-        biologyScore: evaluation.biologyScore,
-        subjectBreakdown: evaluation.subjectBreakdown,
         showResultsImmediately: attempt.assessmentTest.showResultsImmediately,
       };
     });
@@ -204,6 +213,9 @@ export class AttemptSubmissionService {
             showResultsImmediately: true,
             totalMarks: true,
             passingMarks: true,
+            hasNegativeMarking: true,
+            correctMarks: true,
+            negativeMarks: true,
           },
         },
         attempt: {

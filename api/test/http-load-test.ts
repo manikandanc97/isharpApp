@@ -3,7 +3,6 @@ import dotenv from 'dotenv';
 dotenv.config({ path: 'api/.env' });
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module.js';
-import { type INestApplication } from '@nestjs/common';
 import { performance } from 'node:perf_hooks';
 import http from 'node:http';
 

@@ -52,12 +52,20 @@ export class DemoOtpService {
   ) {}
 
   private getSigningSecret(): string {
-    return (
-      process.env.DEMO_OTP_SECRET ||
-      process.env.DEMO_VISITOR_SECRET ||
-      process.env.SUPABASE_JWT_SECRET ||
-      'isharp-demo-otp-signing-key-2026'
-    );
+    const configured =
+      process.env.DEMO_OTP_SECRET?.trim() ||
+      process.env.DEMO_VISITOR_SECRET?.trim() ||
+      process.env.SUPABASE_JWT_SECRET?.trim();
+    if (configured) {
+      return configured;
+    }
+    const config = resolveDemoOtpRuntimeConfig();
+    if (config.isProduction || process.env.NODE_ENV !== 'test') {
+      throw new ServiceUnavailableException(
+        'Demo OTP signing secret is not configured.',
+      );
+    }
+    return 'test-only-demo-otp-signing-key';
   }
 
   private getActiveProvider(): DemoOtpDeliveryProvider {
@@ -394,5 +402,19 @@ export class DemoOtpService {
 
   resolveSession(rawToken?: string | null) {
     return resolveDemoOtpSession(this.prisma, rawToken);
+  }
+
+  async revokeSession(rawToken?: string | null) {
+    const token = rawToken?.trim();
+    if (!token) return { revoked: false };
+    const tokenHash = hashOtpSessionToken(token);
+    if (typeof this.prisma.demoAccessSession?.updateMany !== 'function') {
+      return { revoked: false };
+    }
+    const res = await this.prisma.demoAccessSession.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { revoked: res.count > 0 };
   }
 }

@@ -1,3 +1,4 @@
+import { resolveSnapshotOrLegacy } from '../../common/utils/question-snapshot.util.js';
 import type { ShuffledOptionMapping } from '../demo-test.types.js';
 
 export interface DemoAttemptQuestionRecord {
@@ -12,6 +13,8 @@ export interface DemoAttemptQuestionRecord {
   isCorrect: boolean | null;
   marksAwarded: number | null;
   optionOrderJson: unknown;
+  questionSnapshot?: unknown;
+  snapshotVersion?: number | null;
   question: {
     id: string;
     externalId: string;
@@ -66,9 +69,13 @@ export function buildDemoClientAttemptPayload(
   >();
 
   const questions = attempt.questions.map((aq) => {
+    const snap = resolveSnapshotOrLegacy(
+      aq.questionSnapshot,
+      aq.snapshotVersion,
+    );
     const q = aq.question;
-    const subjCode = q.courseSubject?.subject?.code ?? 'GENERAL';
-    const subjName = q.courseSubject?.subject?.name ?? 'General';
+    const subjCode = snap?.subjectCode ?? q.courseSubject?.subject?.code ?? 'GENERAL';
+    const subjName = snap?.subjectName ?? q.courseSubject?.subject?.name ?? 'General';
     const existingSubj = subjectCounts.get(subjCode);
     if (existingSubj) existingSubj.count += 1;
     else {
@@ -78,7 +85,17 @@ export function buildDemoClientAttemptPayload(
     const mappings = (
       Array.isArray(aq.optionOrderJson) ? aq.optionOrderJson : []
     ) as unknown as ShuffledOptionMapping[];
-    const optionById = new Map(q.options.map((o) => [o.id, o]));
+    const sourceOptions = snap ? snap.options : q.options;
+    const optionById = new Map<
+      string,
+      {
+        id: string;
+        textEn: string | null;
+        textTa: string | null;
+        imageUrl: string | null;
+        isCorrect: boolean;
+      }
+    >(sourceOptions.map((o) => [o.id, o]));
 
     const orderedOptions = mappings
       .map((m) => {
@@ -97,18 +114,18 @@ export function buildDemoClientAttemptPayload(
       .filter((o): o is NonNullable<typeof o> => o !== null);
 
     return {
-      id: q.id,
-      externalId: q.externalId,
-      type: q.type,
+      id: snap?.questionId ?? q.id,
+      externalId: snap?.externalId ?? q.externalId,
+      type: snap?.type ?? q.type,
       subject: subjName,
       subjectCode: subjCode,
-      chapterTitle: q.chapter?.title ?? null,
-      difficulty: q.difficulty,
-      textEn: q.textEn ?? '',
-      textTa: q.textTa,
-      questionImageUrl: q.questionImageUrl,
-      correctMarks: aq.correctMarks,
-      negativeMarks: aq.negativeMarks,
+      chapterTitle: snap ? snap.chapterTitle : q.chapter?.title ?? null,
+      difficulty: snap?.difficulty ?? q.difficulty,
+      textEn: (snap ? snap.textEn : q.textEn) ?? '',
+      textTa: snap ? snap.textTa : q.textTa,
+      questionImageUrl: snap ? snap.questionImageUrl : q.questionImageUrl,
+      correctMarks: snap?.correctMarks ?? aq.correctMarks,
+      negativeMarks: snap?.negativeMarks ?? aq.negativeMarks,
       options: orderedOptions,
       savedState: {
         selectedOptionId: aq.selectedOptionId,
@@ -119,10 +136,10 @@ export function buildDemoClientAttemptPayload(
       },
       ...(isFinished
         ? {
-            solutionEn: q.solutionEn,
-            solutionTa: q.solutionTa,
-            solutionImageUrl: q.solutionImageUrl,
-            correctNumericalAnswer: q.numericalAnswer,
+            solutionEn: snap ? snap.solutionEn : q.solutionEn,
+            solutionTa: snap ? snap.solutionTa : q.solutionTa,
+            solutionImageUrl: snap ? snap.solutionImageUrl : q.solutionImageUrl,
+            correctNumericalAnswer: snap ? snap.numericalAnswer : q.numericalAnswer,
             isCorrect: aq.isCorrect,
             marksAwarded: aq.marksAwarded,
           }
@@ -210,9 +227,13 @@ export function evaluateDemoAttemptQuestions(
   }> = [];
 
   for (const aq of attempt.questions) {
+    const snap = resolveSnapshotOrLegacy(
+      aq.questionSnapshot,
+      aq.snapshotVersion,
+    );
     const q = aq.question;
-    const subjCode = q.courseSubject?.subject?.code ?? 'GENERAL';
-    const subjName = q.courseSubject?.subject?.name ?? 'General';
+    const subjCode = snap?.subjectCode ?? q.courseSubject?.subject?.code ?? 'GENERAL';
+    const subjName = snap?.subjectName ?? q.courseSubject?.subject?.name ?? 'General';
     if (!subjectStatsMap.has(subjCode)) {
       subjectStatsMap.set(subjCode, {
         subjectName: subjName,
@@ -230,10 +251,10 @@ export function evaluateDemoAttemptQuestions(
     }
     const sStat = subjectStatsMap.get(subjCode)!;
     sStat.total += 1;
-    sStat.maxMarks += aq.correctMarks;
+    sStat.maxMarks += snap?.correctMarks ?? aq.correctMarks;
     sStat.timeSpentSeconds += aq.timeSpentSeconds;
 
-    const chTitle = q.chapter?.title ?? null;
+    const chTitle = snap ? snap.chapterTitle : q.chapter?.title ?? null;
     if (chTitle && !chapterStatsMap.has(chTitle)) {
       chapterStatsMap.set(chTitle, {
         chapterTitle: chTitle,
@@ -246,8 +267,9 @@ export function evaluateDemoAttemptQuestions(
     const cStat = chTitle ? chapterStatsMap.get(chTitle)! : null;
     if (cStat) cStat.total += 1;
 
+    const qType = snap?.type ?? q.type;
     const hasAttempted =
-      q.type === 'NUMERICAL'
+      qType === 'NUMERICAL'
         ? Boolean(aq.numericalAnswer?.trim())
         : Boolean(aq.selectedOptionId);
 
@@ -261,16 +283,20 @@ export function evaluateDemoAttemptQuestions(
 
     sStat.attempted += 1;
     let isCorrect = false;
-    if (q.type === 'NUMERICAL') {
+    if (qType === 'NUMERICAL') {
+      const expectedNum = snap ? snap.numericalAnswer : q.numericalAnswer;
       isCorrect =
         (aq.numericalAnswer?.trim() ?? '') ===
-        (q.numericalAnswer?.trim() ?? '');
+        (expectedNum?.trim() ?? '');
     } else {
-      const chosenOpt = q.options.find((o) => o.id === aq.selectedOptionId);
+      const sourceOptions = snap ? snap.options : q.options;
+      const chosenOpt = sourceOptions.find((o) => o.id === aq.selectedOptionId);
       isCorrect = Boolean(chosenOpt?.isCorrect);
     }
 
-    const marksAwarded = isCorrect ? aq.correctMarks : -aq.negativeMarks;
+    const posMarks = snap?.correctMarks ?? aq.correctMarks;
+    const negMarks = snap?.negativeMarks ?? aq.negativeMarks;
+    const marksAwarded = isCorrect ? posMarks : -negMarks;
     totalScore += marksAwarded;
     sStat.marksObtained += marksAwarded;
 

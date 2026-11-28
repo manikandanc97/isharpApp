@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { calculateResultsOverview } from "@/lib/results-store";
+import { ApiClientError } from "@/lib/api-client";
+import { getNestApiClient } from "@/lib/nest-api";
 import { getRequestAccessToken } from "@/lib/server-access-token";
 
 export async function GET(request: NextRequest) {
@@ -8,6 +9,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Authentication required" }, { status: 401 });
   }
 
-  const overview = calculateResultsOverview();
-  return NextResponse.json(overview);
+  try {
+    const overview = await getNestApiClient().request("/api/admin/results", {
+      method: "GET",
+      accessToken: token,
+      cache: "no-store",
+    });
+    return NextResponse.json(overview, {
+      headers: { "Cache-Control": "no-store, private" },
+    });
+  } catch (error) {
+    const status = error instanceof ApiClientError ? error.status : 503;
+    return NextResponse.json(
+      { message: error instanceof Error ? error.message : "Failed to load results" },
+      { status },
+    );
+  }
 }
