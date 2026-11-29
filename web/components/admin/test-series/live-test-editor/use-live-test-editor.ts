@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type {
-  QuestionShortageDetail,
-  SelectedQuestionItem,
-} from "../types";
-import {
-  fetchTestDetail,
-  generateTestQuestions,
-  saveTestConfiguration,
-  searchBankQuestions,
-} from "./test-editor.api";
+import type { SelectedQuestionItem } from "../types";
+import { fetchTestDetail, saveTestConfiguration } from "./test-editor.api";
 import type {
   EditorFormState,
   EditorTab,
@@ -24,6 +16,8 @@ import {
   validateSubjectAllocations,
   validateTestActivation,
 } from "./test-editor.validation";
+import { useTestBankPicker } from "./use-test-bank-picker";
+import { useTestQuestionSelection } from "./use-test-question-selection";
 
 export function useLiveTestEditor({
   mode,
@@ -60,31 +54,79 @@ export function useLiveTestEditor({
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDefaultOpen, setConfirmDefaultOpen] = useState(false);
-
   const [expandedSubjects, setExpandedSubjects] = useState<
     Record<string, boolean>
   >({});
   const [chapterSearch, setChapterSearch] = useState<Record<string, string>>(
     {},
   );
-
-  const [shortages, setShortages] = useState<QuestionShortageDetail[]>([]);
-  const [generating, setGenerating] = useState(false);
-  const [bankQuery, setBankQuery] = useState("");
-  const [bankSubject, setBankSubject] = useState("ALL");
-  const [bankChapter, setBankChapter] = useState("ALL");
-  const [bankDifficulty, setBankDifficulty] = useState("ALL");
-  const [bankPage, setBankPage] = useState(1);
-  const [bankTotalPages, setBankTotalPages] = useState(1);
-  const [bankTotal, setBankTotal] = useState(0);
-  const [bankItems, setBankItems] = useState<SelectedQuestionItem[]>([]);
-  const [bankLoading, setBankLoading] = useState(false);
   const [previewQuestion, setPreviewQuestion] =
     useState<SelectedQuestionItem | null>(null);
   const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const hasAttempts = mode === "edit" && (selectedTest?.attemptCount ?? 0) > 0;
+
+  const isDirty = useMemo(() => {
+    if (!form || !savedSnapshot) return false;
+    return JSON.stringify(form) !== savedSnapshot;
+  }, [form, savedSnapshot]);
+
+  useEffect(() => {
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  const updateForm = useCallback(
+    (updater: (prev: EditorFormState) => EditorFormState) => {
+      setForm((prev) => (prev ? updater(prev) : prev));
+    },
+    [],
+  );
+
+  const metrics = useMemo(
+    () => computeEditorMetrics(form, examConfig, legacyTotalQuestions),
+    [form, examConfig, legacyTotalQuestions],
+  );
+
+  const allocationErrors = useMemo(
+    () => validateSubjectAllocations(form),
+    [form],
+  );
+
+  const activationErrors = useMemo(
+    () =>
+      validateTestActivation(
+        form,
+        metrics,
+        allocationErrors,
+        loadedQuestions.length,
+      ),
+    [form, metrics, allocationErrors, loadedQuestions.length],
+  );
+
+  const bankPicker = useTestBankPicker({
+    active:
+      activeTab === "questions" &&
+      (form?.questionSelectionMode === "MANUAL" || Boolean(replaceTargetId)),
+    examConfig,
+  });
+
+  const selection = useTestQuestionSelection({
+    form,
+    hasAttempts,
+    totalQuestions: metrics.totalQuestions,
+    enabledSubjects: metrics.enabledSubjects,
+    allocationErrors,
+    bankItems: bankPicker.bankItems,
+    loadedQuestions,
+    setLoadedQuestions,
+    replaceTargetId,
+    setReplaceTargetId,
+    updateForm,
+    onError,
+  });
+
+  const { setShortages } = selection;
 
   useEffect(() => {
     abortRef.current?.abort();
@@ -179,175 +221,8 @@ export function useLiveTestEditor({
     categories,
     onDirtyChange,
     onError,
-  ]);
-
-  const isDirty = useMemo(() => {
-    if (!form || !savedSnapshot) return false;
-    return JSON.stringify(form) !== savedSnapshot;
-  }, [form, savedSnapshot]);
-
-  useEffect(() => {
-    onDirtyChange(isDirty);
-  }, [isDirty, onDirtyChange]);
-
-  const updateForm = useCallback(
-    (updater: (prev: EditorFormState) => EditorFormState) => {
-      setForm((prev) => (prev ? updater(prev) : prev));
-    },
-    [],
-  );
-
-  const metrics = useMemo(
-    () => computeEditorMetrics(form, examConfig, legacyTotalQuestions),
-    [form, examConfig, legacyTotalQuestions],
-  );
-
-  const allocationErrors = useMemo(
-    () => validateSubjectAllocations(form),
-    [form],
-  );
-
-  const activationErrors = useMemo(
-    () =>
-      validateTestActivation(
-        form,
-        metrics,
-        allocationErrors,
-        loadedQuestions.length,
-      ),
-    [form, metrics, allocationErrors, loadedQuestions.length],
-  );
-
-  const loadBankQuestions = useCallback(async () => {
-    setBankLoading(true);
-    try {
-      const data = await searchBankQuestions({
-        page: bankPage,
-        subjectCode: bankSubject,
-        chapterId: bankChapter,
-        difficulty: bankDifficulty,
-        query: bankQuery,
-      });
-      setBankItems(data.items);
-      setBankTotalPages(data.totalPages);
-      setBankTotal(data.total);
-    } catch {
-      // handled gracefully
-    } finally {
-      setBankLoading(false);
-    }
-  }, [bankPage, bankSubject, bankChapter, bankDifficulty, bankQuery]);
-
-  useEffect(() => {
-    if (
-      activeTab === "questions" &&
-      (form?.questionSelectionMode === "MANUAL" || replaceTargetId)
-    ) {
-      const timer = window.setTimeout(() => void loadBankQuestions(), 0);
-      return () => window.clearTimeout(timer);
-    }
-  }, [
-    activeTab,
-    form?.questionSelectionMode,
-    replaceTargetId,
-    loadBankQuestions,
-  ]);
-
-  const handleGenerateQuestions = useCallback(async () => {
-    if (!form || allocationErrors.length > 0) {
-      if (allocationErrors.length > 0) onError(allocationErrors[0]);
-      return;
-    }
-    if (metrics.enabledSubjects.length === 0) {
-      onError("Enable at least one subject in Subjects & Chapters first.");
-      return;
-    }
-    setGenerating(true);
-    setShortages([]);
-    try {
-      const data = await generateTestQuestions(metrics.enabledSubjects);
-      if (data.shortages.length > 0) {
-        setShortages(data.shortages);
-      } else {
-        setShortages([]);
-        setLoadedQuestions(data.questions);
-        updateForm((prev) => ({
-          ...prev,
-          questionIds: data.questions.map((q) => q.id),
-        }));
-      }
-    } catch (err) {
-      onError(
-        err instanceof Error ? err.message : "Failed to generate questions",
-      );
-    } finally {
-      setGenerating(false);
-    }
-  }, [form, allocationErrors, metrics.enabledSubjects, onError, updateForm]);
-
-  const selectedIdSet = useMemo(
-    () => new Set(loadedQuestions.map((q) => q.id)),
-    [loadedQuestions],
-  );
-
-  const toggleManualQuestion = useCallback(
-    (q: SelectedQuestionItem) => {
-      if (hasAttempts || !form) return;
-      if (replaceTargetId) {
-        const next = loadedQuestions.map((item) =>
-          item.id === replaceTargetId ? q : item,
-        );
-        setLoadedQuestions(next);
-        updateForm((prev) => ({ ...prev, questionIds: next.map((i) => i.id) }));
-        setReplaceTargetId(null);
-        return;
-      }
-      if (selectedIdSet.has(q.id)) {
-        const next = loadedQuestions.filter((item) => item.id !== q.id);
-        setLoadedQuestions(next);
-        updateForm((prev) => ({ ...prev, questionIds: next.map((i) => i.id) }));
-      } else {
-        if (loadedQuestions.length >= metrics.totalQuestions) {
-          onError(`Already selected ${metrics.totalQuestions} questions.`);
-          return;
-        }
-        const next = [...loadedQuestions, q];
-        setLoadedQuestions(next);
-        updateForm((prev) => ({ ...prev, questionIds: next.map((i) => i.id) }));
-      }
-    },
-    [
-      hasAttempts,
-      form,
-      replaceTargetId,
-      loadedQuestions,
-      selectedIdSet,
-      metrics.totalQuestions,
-      onError,
-      updateForm,
-    ],
-  );
-
-  const handleBulkSelectPage = useCallback(() => {
-    if (hasAttempts || !form) return;
-    const existing = new Set(loadedQuestions.map((q) => q.id));
-    const next = [...loadedQuestions];
-    for (const item of bankItems) {
-      if (next.length >= metrics.totalQuestions) break;
-      if (!existing.has(item.id)) {
-        existing.add(item.id);
-        next.push(item);
-      }
-    }
-    setLoadedQuestions(next);
-    updateForm((prev) => ({ ...prev, questionIds: next.map((i) => i.id) }));
-  }, [
-    hasAttempts,
-    form,
-    loadedQuestions,
-    bankItems,
-    metrics.totalQuestions,
-    updateForm,
+    setShortages,
+    setReplaceTargetId,
   ]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
@@ -408,7 +283,13 @@ export function useLiveTestEditor({
     setShortages([]);
     setReplaceTargetId(null);
     onDirtyChange(false);
-  }, [savedSnapshot, savedQuestionsSnapshot, onDirtyChange]);
+  }, [
+    savedSnapshot,
+    savedQuestionsSnapshot,
+    onDirtyChange,
+    setShortages,
+    setReplaceTargetId,
+  ]);
 
   const applyDefaultNeetPattern = useCallback(() => {
     if (!examConfig) return;
@@ -423,15 +304,7 @@ export function useLiveTestEditor({
     }));
     setShortages([]);
     setConfirmDefaultOpen(false);
-  }, [examConfig, updateForm]);
-
-  const availableChaptersForBank = useMemo(() => {
-    if (!examConfig || bankSubject === "ALL") return [];
-    return (
-      examConfig.subjects.find((s) => s.subjectCode === bankSubject)?.chapters ??
-      []
-    );
-  }, [bankSubject, examConfig]);
+  }, [examConfig, updateForm, setShortages]);
 
   return {
     activeTab,
@@ -447,37 +320,16 @@ export function useLiveTestEditor({
     setExpandedSubjects,
     chapterSearch,
     setChapterSearch,
-    shortages,
-    generating,
-    bankQuery,
-    setBankQuery,
-    bankSubject,
-    setBankSubject,
-    bankChapter,
-    setBankChapter,
-    bankDifficulty,
-    setBankDifficulty,
-    bankPage,
-    setBankPage,
-    bankTotalPages,
-    bankTotal,
-    bankItems,
-    bankLoading,
     previewQuestion,
     setPreviewQuestion,
-    replaceTargetId,
-    setReplaceTargetId,
     hasAttempts,
     isDirty,
     updateForm,
     metrics,
     allocationErrors,
     activationErrors,
-    selectedIdSet,
-    availableChaptersForBank,
-    handleGenerateQuestions,
-    toggleManualQuestion,
-    handleBulkSelectPage,
+    ...bankPicker,
+    ...selection,
     handleSave,
     handleDiscard,
     applyDefaultNeetPattern,

@@ -1,7 +1,8 @@
 "use client";
 
 import type { DateRange } from "react-day-picker";
-import { CalendarIcon, Search, X } from "lucide-react";
+import { CalendarIcon, X } from "lucide-react";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -64,16 +65,13 @@ export function DemoLeadsFilters({
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="relative sm:col-span-2 lg:col-span-2">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by mobile number..."
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-indigo-500"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onChange={onQueryChange}
+          placeholder="Search by mobile number..."
+          className="relative sm:col-span-2 lg:col-span-2"
+          inputClassName="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 outline-none focus:border-indigo-500"
+        />
 
         <Popover open={datePopoverOpen} onOpenChange={onDatePopoverOpenChange}>
           <PopoverTrigger

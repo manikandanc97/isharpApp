@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AdminService } from './admin/admin.service.js';
 import {
   getAdminResultsOverview,
-  listAdminAuditLogs,
 } from './admin/admin-system.helper.js';
+import { AuditLogService } from './audit-logs/audit-log.service.js';
 import { databasePoolConfig } from './prisma/prisma.service.js';
 import type { PrismaService } from './prisma/prisma.service.js';
 import { StudentDashboardService } from './student-portal/services/student-dashboard.service.js';
@@ -100,21 +100,23 @@ describe('Phase 4 Performance & Scalability Regression Suite', () => {
       adminAuditLog: { count, findMany },
     } as unknown as PrismaService;
 
-    const res = await listAdminAuditLogs(prisma, 'ROLES', {
+    const auditService = new AuditLogService(prisma);
+    const res = await auditService.list({
+      module: 'ROLES',
       page: 2,
-      limit: 20,
+      limit: 25,
     });
     expect(res).toMatchObject({
       total: 42,
       page: 2,
-      limit: 20,
-      totalPages: 3,
+      limit: 25,
+      totalPages: 2,
     });
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { module: 'ROLES' },
-        skip: 20,
-        take: 20,
+        skip: 25,
+        take: 25,
       }),
     );
   });

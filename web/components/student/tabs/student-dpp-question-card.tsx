@@ -11,6 +11,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
 import { formatDisplayQuestionId } from "@/lib/question-format";
 import { getDifficultyTheme, getSubjectTheme } from "../student-helpers";
 import type { LanguageMode, StudentPortalData } from "../student-types";
@@ -147,12 +148,11 @@ export function StudentDppQuestionCard({
                 <ImageIcon className="size-3" />
                 <span>Question Diagram</span>
               </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <QuestionDiagram
                 src={question.questionImageUrl}
                 alt={`Diagram for ${question.externalId}`}
                 className="max-h-60 w-auto rounded-lg object-contain mx-auto"
-                loading="lazy"
+                hideOnError
               />
             </div>
           )}

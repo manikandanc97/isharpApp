@@ -1,15 +1,33 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { DemoLeadsStats } from "./demo-leads/demo-leads-stats";
 import { DemoLeadsFilters } from "./demo-leads/demo-leads-filters";
 import { DemoLeadsTable } from "./demo-leads/demo-leads-table";
-import {
-  DeleteDemoLeadDialog,
-  DemoLeadHistoryDialog,
-  EditDemoLeadDialog,
-} from "./demo-leads/demo-lead-modals";
 import { useDemoLeads } from "./demo-leads/use-demo-leads";
 import type { DemoLeadRecord, FollowUpStatus } from "./demo-leads/demo-leads.types";
+
+const DeleteDemoLeadDialog = dynamic(
+  () =>
+    import("./demo-leads/demo-lead-modals").then(
+      (m) => m.DeleteDemoLeadDialog,
+    ),
+  { ssr: false },
+);
+
+const DemoLeadHistoryDialog = dynamic(
+  () =>
+    import("./demo-leads/demo-lead-modals").then(
+      (m) => m.DemoLeadHistoryDialog,
+    ),
+  { ssr: false },
+);
+
+const EditDemoLeadDialog = dynamic(
+  () =>
+    import("./demo-leads/demo-lead-modals").then((m) => m.EditDemoLeadDialog),
+  { ssr: false },
+);
 
 export type { DemoLeadRecord, FollowUpStatus };
 

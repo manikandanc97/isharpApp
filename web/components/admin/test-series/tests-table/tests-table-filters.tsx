@@ -1,7 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import {
   Select,
   SelectContent,
@@ -32,25 +31,13 @@ export function TestsTableFilters({
 }: TestsTableFiltersProps) {
   return (
     <div className="flex flex-col gap-2 border-b border-slate-100 bg-slate-50/40 px-4 py-2.5 sm:flex-row sm:items-center">
-      <div className="relative flex-1">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
-        <Input
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search tests..."
-          className="h-8 bg-white pl-8 pr-7 text-xs"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => onSearchChange("")}
-            aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="size-3" />
-          </button>
-        )}
-      </div>
+      <SearchInput
+        value={search}
+        onChange={onSearchChange}
+        placeholder="Search tests..."
+        className="relative flex-1"
+        inputClassName="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-7 text-xs outline-none focus:border-brand-blue"
+      />
 
       <div className="flex items-center gap-1.5">
         <Select

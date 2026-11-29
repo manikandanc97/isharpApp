@@ -1,3 +1,4 @@
+import { api } from "@/components/admin/admin-api";
 import type {
   ExamPatternConfigResponse,
   ExamPatternMode,
@@ -27,14 +28,11 @@ export async function fetchTestDetail(
   fallbackCategoryId: string,
   signal: AbortSignal,
 ): Promise<LoadedTestDetailResult> {
-  const res = await fetch(
-    `/api/admin/test-series/tests/${encodeURIComponent(testId)}`,
-    { cache: "no-store", signal },
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const detail = await api<any>(
+    `test-series/tests/${encodeURIComponent(testId)}`,
+    { signal },
   );
-  if (!res.ok) {
-    throw new Error("Failed to load test configuration");
-  }
-  const detail = await res.json();
 
   const hasSavedDistribution =
     Array.isArray(detail.subjectDistribution) &&
@@ -128,6 +126,7 @@ export interface SearchBankQuestionsParams {
   chapterId: string;
   difficulty: string;
   query: string;
+  signal?: AbortSignal;
 }
 
 export async function searchBankQuestions(
@@ -147,19 +146,22 @@ export async function searchBankQuestions(
   });
   if (params.query.trim()) qs.set("query", params.query.trim());
 
-  const res = await fetch(
-    `/api/admin/test-series/questions/search?${qs.toString()}`,
-    { cache: "no-store" },
-  );
-  if (!res.ok) {
+  try {
+    const data = await api<{
+      items?: SelectedQuestionItem[];
+      totalPages?: number;
+      total?: number;
+    }>(`test-series/questions/search?${qs.toString()}`, {
+      signal: params.signal,
+    });
+    return {
+      items: data.items ?? [],
+      totalPages: data.totalPages ?? 1,
+      total: data.total ?? 0,
+    };
+  } catch {
     return { items: [], totalPages: 1, total: 0 };
   }
-  const data = await res.json();
-  return {
-    items: data.items ?? [],
-    totalPages: data.totalPages ?? 1,
-    total: data.total ?? 0,
-  };
 }
 
 export async function generateTestQuestions(
@@ -168,15 +170,13 @@ export async function generateTestQuestions(
   questions: SelectedQuestionItem[];
   shortages: QuestionShortageDetail[];
 }> {
-  const res = await fetch("/api/admin/test-series/questions/generate", {
+  const data = await api<{
+    questions?: SelectedQuestionItem[];
+    shortages?: QuestionShortageDetail[];
+  }>("test-series/questions/generate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ subjectAllocations }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || "Failed to generate questions");
-  }
   return {
     questions: data.questions ?? [],
     shortages: Array.isArray(data.shortages) ? data.shortages : [],
@@ -189,18 +189,12 @@ export async function saveTestConfiguration(
   payload: Record<string, unknown>,
 ): Promise<{ id?: string }> {
   const isCreate = mode === "create";
-  const url = isCreate
-    ? "/api/admin/test-series/tests"
-    : `/api/admin/test-series/tests/${encodeURIComponent(testId ?? "")}`;
+  const path = isCreate
+    ? "test-series/tests"
+    : `test-series/tests/${encodeURIComponent(testId ?? "")}`;
 
-  const res = await fetch(url, {
+  return api<{ id?: string }>(path, {
     method: isCreate ? "POST" : "PATCH",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || "Failed to save test");
-  }
-  return data;
 }

@@ -1,9 +1,11 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Clock, Eraser, Flag } from "lucide-react";
+import { Clock } from "lucide-react";
+import { ExamQuestionNavFooter } from "@/components/shared/examination/exam-question-nav-footer";
+import { BilingualQuestionText } from "@/components/shared/questions/bilingual-question-text";
 import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { formatOptionDisplayLabel } from "@/lib/question-format";
 import type { ExamQuestion, LanguageMode, StudentAnswerState } from "./exam.types";
 
 export interface ExamQuestionViewProps {
@@ -85,22 +87,19 @@ export function ExamQuestionView({
         </div>
 
         {/* Question Text */}
-        <div className="space-y-2.5 text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
-          {langMode === "en" ? (
-            <p className="whitespace-pre-line">{currentQuestion.textEn}</p>
-          ) : (
-            <div className="space-y-2">
-              {currentQuestion.textTa && (
-                <p className="text-slate-950 font-sans font-bold text-sm sm:text-base leading-relaxed whitespace-pre-line">
-                  {currentQuestion.textTa}
-                </p>
-              )}
-              <p className="text-slate-600 text-xs sm:text-sm border-l-2 border-brand-red/40 pl-2.5 italic whitespace-pre-line">
-                {currentQuestion.textEn}
-              </p>
-            </div>
-          )}
-        </div>
+        <BilingualQuestionText
+          textEn={currentQuestion.textEn}
+          textTa={currentQuestion.textTa}
+          mode={langMode === "en" ? "EN" : "BILINGUAL"}
+          order="ta-first"
+          className="space-y-2 text-sm sm:text-base font-medium text-slate-900 leading-relaxed"
+          taClassName="text-slate-950 font-sans font-bold text-sm sm:text-base leading-relaxed whitespace-pre-line"
+          enClassName={
+            langMode === "en"
+              ? "whitespace-pre-line"
+              : "text-slate-600 text-xs sm:text-sm border-l-2 border-brand-red/40 pl-2.5 italic whitespace-pre-line"
+          }
+        />
 
         {/* Optional Question Image */}
         {currentQuestion.questionImageUrl && (
@@ -117,14 +116,7 @@ export function ExamQuestionView({
         <div className="mt-4 space-y-2.5">
           {currentQuestion.options.map((opt, optIdx) => {
             const isSelected = currentAnswer.selectedOptionId === opt.id;
-            const legacy = ["A", "B", "C", "D"];
-            const legacyIdx = opt.label ? legacy.indexOf(opt.label.toUpperCase()) : -1;
-            const displayLabel =
-              legacyIdx !== -1
-                ? String(legacyIdx + 1)
-                : /^[0-9]+$/.test(opt.label ?? "")
-                  ? String(opt.label)
-                  : String(optIdx + 1);
+            const displayLabel = formatOptionDisplayLabel(opt.label, optIdx);
 
             return (
               <label
@@ -188,58 +180,16 @@ export function ExamQuestionView({
         </div>
       </div>
 
-      {/* Bottom Action Bar */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClearResponse}
-            disabled={!currentAnswer.selectedOptionId}
-            className="rounded-full text-xs font-semibold text-slate-600 border-slate-300 hover:text-rose-600 hover:border-rose-300"
-          >
-            <Eraser className="size-3.5 mr-1" />
-            Clear Response
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToggleMarkForReview}
-            className={`rounded-full text-xs font-semibold ${
-              currentAnswer.markedForReview
-                ? "bg-purple-100 text-purple-800 border-purple-300 hover:bg-purple-200"
-                : "text-purple-700 border-purple-200 hover:bg-purple-50"
-            }`}
-          >
-            <Flag className="size-3.5 mr-1" />
-            {currentAnswer.markedForReview ? "Marked for Review" : "Mark for Review & Next"}
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onPrev}
-            disabled={currentIndex === 0}
-            className="rounded-full text-xs font-semibold text-slate-700 border-slate-300"
-          >
-            <ArrowLeft className="size-3.5 mr-1" />
-            Previous
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={onNext}
-            disabled={currentIndex === totalQuestions - 1}
-            className="rounded-full bg-brand-blue text-xs font-semibold text-white hover:bg-brand-blue-hover"
-          >
-            Save &amp; Next
-            <ArrowRight className="size-3.5 ml-1" />
-          </Button>
-        </div>
-      </div>
+      <ExamQuestionNavFooter
+        hasSelectedOption={Boolean(currentAnswer.selectedOptionId)}
+        isMarkedForReview={currentAnswer.markedForReview}
+        isFirstQuestion={currentIndex === 0}
+        isLastQuestion={currentIndex === totalQuestions - 1}
+        onClearResponse={onClearResponse}
+        onToggleMarkForReview={onToggleMarkForReview}
+        onPrev={onPrev}
+        onNext={onNext}
+      />
     </main>
   );
 }

@@ -1,4 +1,5 @@
-import { RotateCcw, Search, X } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -71,26 +72,13 @@ export function StudentDppFilterBar({
 
       {/* Search & Filter Toolbar */}
       <div className="mt-5 space-y-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by topic, keyword, question ID (e.g. #Q-001) or chapter..."
-            className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-brand-red focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-red/10"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              aria-label="Clear search"
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 transition focus:outline-none"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={onSearchChange}
+          placeholder="Search by topic, keyword, question ID (e.g. #Q-001) or chapter..."
+          className="relative"
+          inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/50 pl-10 pr-8 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-brand-red focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-red/10"
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">

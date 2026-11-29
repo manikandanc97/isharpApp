@@ -52,3 +52,20 @@ export function formatDisplayQuestionId(externalId?: string | null): string {
 
   return trimmed.length > 12 ? `${trimmed.slice(0, 8)}…` : trimmed;
 }
+
+const LEGACY_OPTION_LETTERS = ["A", "B", "C", "D"];
+
+/**
+ * Normalizes legacy A/B/C/D or numeric option labels to 1-based display strings.
+ */
+export function formatOptionDisplayLabel(
+  label?: string | null,
+  fallbackIndex = 0,
+): string {
+  const legacyIdx = label
+    ? LEGACY_OPTION_LETTERS.indexOf(label.toUpperCase())
+    : -1;
+  if (legacyIdx !== -1) return String(legacyIdx + 1);
+  if (label && /^[0-9]+$/.test(label)) return label;
+  return String(fallbackIndex + 1);
+}

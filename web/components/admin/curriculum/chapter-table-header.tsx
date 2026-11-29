@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, Plus, Search, X } from "lucide-react";
+import { Download, Plus } from "lucide-react";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import type { CurriculumChapter, CurriculumSubject } from "./curriculum-types";
 
 interface ChapterTableHeaderProps {
@@ -73,26 +74,13 @@ export function ChapterTableHeader({
       </div>
 
       <div className="mt-4 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search chapter title, number, or keywords..."
-            className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => onQueryChange("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={query}
+          onChange={onQueryChange}
+          placeholder="Search chapter title, number, or keywords..."
+          className="relative flex-1"
+          inputClassName="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        />
 
         <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-100 p-1">
           {(["ALL", "ACTIVE", "INACTIVE"] as const).map((filter) => (

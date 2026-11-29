@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { downloadBlob } from "@/lib/download";
 import type { ImportProgress, ImportReport } from "./types";
 
 const initialProgress: ImportProgress = {
@@ -113,14 +114,10 @@ export function useQuestionImport({
         throw new Error(payload.message || "Failed rows workbook could not be created");
       }
       const blob = await response.blob();
-      const downloadUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.download = `${importFile.name.replace(/\.xlsx$/i, "")}-failed-rows.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(downloadUrl);
+      downloadBlob(
+        blob,
+        `${importFile.name.replace(/\.xlsx$/i, "")}-failed-rows.xlsx`,
+      );
       setNotice?.(
         `${failures.length} failed row${failures.length === 1 ? "" : "s"} downloaded for correction.`,
       );

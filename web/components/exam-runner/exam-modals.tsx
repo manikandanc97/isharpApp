@@ -21,7 +21,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ExamQuestion, QuestionStatus } from "./exam.types";
-import type { SummaryCounts } from "./exam-palette";
+import {
+  ExamPaletteGrid,
+  ExamPaletteLegend,
+  type SummaryCounts,
+} from "./exam-palette";
 import { formatExamTimer } from "./use-exam-timer";
 import { ExamExitConfirmDialog } from "@/components/shared/examination/exam-confirm-dialog";
 
@@ -210,65 +214,27 @@ export function MobilePaletteDialog({
         </DialogHeader>
 
         {/* Legend */}
-        <div className="grid grid-cols-2 gap-2 text-3xs font-semibold text-slate-700 border-y border-slate-100 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <span className="grid size-4 place-items-center rounded bg-emerald-600 text-white font-mono text-3xs font-bold">
-              {summaryCounts.answered}
-            </span>
-            <span>Answered</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="grid size-4 place-items-center rounded bg-rose-600 text-white font-mono text-3xs font-bold">
-              {summaryCounts.notAnswered}
-            </span>
-            <span>Not Answered</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="grid size-4 place-items-center rounded bg-purple-600 text-white font-mono text-3xs font-bold">
-              {summaryCounts.marked}
-            </span>
-            <span>Marked Review</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="relative grid size-4 place-items-center rounded bg-purple-600 text-white font-mono text-3xs font-bold">
-              {summaryCounts.answeredAndMarked}
-              <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-400 ring-1 ring-white" />
-            </span>
-            <span>Ans &amp; Marked</span>
-          </div>
+        <div className="border-y border-slate-100 py-2.5">
+          <ExamPaletteLegend
+            summaryCounts={summaryCounts}
+            showNotVisited={false}
+            compact
+          />
         </div>
 
         {/* Numbers Grid */}
         <div className="flex-1 overflow-y-auto py-3">
-          <div className="grid grid-cols-5 gap-2">
-            {visibleIndices.map((qIdx) => {
-              const q = questions[qIdx];
-              const isCurrent = qIdx === currentIndex;
-              const status = getQuestionStatus(q.id);
-
-              let bgClass = "bg-slate-100 text-slate-700 border-slate-200";
-              if (status === "answered") bgClass = "bg-emerald-600 text-white border-emerald-700";
-              else if (status === "unanswered") bgClass = "bg-rose-600 text-white border-rose-700";
-              else if (status === "marked_for_review") bgClass = "bg-purple-600 text-white border-purple-700";
-              else if (status === "answered_and_marked") bgClass = "bg-purple-600 text-white border-purple-700";
-
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => {
-                    onJumpTo(qIdx);
-                    onOpenChange(false);
-                  }}
-                  className={`flex h-8 w-full items-center justify-center rounded-lg border font-mono text-xs font-bold ${bgClass} ${
-                    isCurrent ? "ring-2 ring-brand-blue ring-offset-1" : ""
-                  }`}
-                >
-                  {qIdx + 1}
-                </button>
-              );
-            })}
-          </div>
+          <ExamPaletteGrid
+            questions={questions}
+            visibleIndices={visibleIndices}
+            currentIndex={currentIndex}
+            getQuestionStatus={getQuestionStatus}
+            onJumpTo={(qIdx) => {
+              onJumpTo(qIdx);
+              onOpenChange(false);
+            }}
+            compact
+          />
         </div>
 
         <DialogFooter className="pt-2 border-t border-slate-100">

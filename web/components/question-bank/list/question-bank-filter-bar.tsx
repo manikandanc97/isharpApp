@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import {
   Select,
   SelectContent,
@@ -37,25 +37,13 @@ export function QuestionBankFilterBar({
 }: QuestionBankFilterBarProps) {
   return (
     <div className="grid gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 sm:grid-cols-2 lg:grid-cols-5">
-      <div className="relative sm:col-span-2 lg:col-span-2">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-        <input
-          className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-          placeholder={`Search ${subjectFilter.toLowerCase()} by ID, text or Tamil...`}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => onQueryChange("")}
-            aria-label="Clear search"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
-          >
-            <X className="size-3.5" />
-          </button>
-        )}
-      </div>
+      <SearchInput
+        value={query}
+        onChange={onQueryChange}
+        placeholder={`Search ${subjectFilter.toLowerCase()} by ID, text or Tamil...`}
+        className="relative sm:col-span-2 lg:col-span-2"
+        inputClassName="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+      />
 
       {onChapterChange && (
         <Select

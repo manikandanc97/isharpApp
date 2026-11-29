@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/feedback/empty-state";
 import {
   formatDate,
   initials,
-  LightEmpty,
   LightLuxuryPanel,
   LightStatusBadge,
   titleCase,
@@ -124,7 +124,7 @@ export function Verification({
             </div>
           </div>
         ))}
-        {!visible.length && <LightEmpty text="No requests in this view." />}
+        {!visible.length && <EmptyState text="No requests in this view." />}
       </div>
     </LightLuxuryPanel>
   );

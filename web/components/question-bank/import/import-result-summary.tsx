@@ -11,6 +11,7 @@ import {
   Rows3,
   Upload,
 } from "lucide-react";
+import { downloadBlob } from "@/lib/download";
 import type { ImportReport } from "../types";
 import { AnimatedCount } from "./import-progress-panel";
 
@@ -58,18 +59,14 @@ export function ImportResultSummary({
       r.matchedId || "",
       `"${(r.reason || r.error || "").replace(/"/g, '""')}"`,
     ]);
-    const csv =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csv));
-    link.setAttribute(
-      "download",
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((e) => e.join(",")),
+    ].join("\n");
+    downloadBlob(
+      new Blob([csvContent], { type: "text/csv;charset=utf-8;" }),
       `${(fileName || "questions").replace(/\.xlsx$/i, "")}-import-report.csv`,
     );
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
   };
 
   return (

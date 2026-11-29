@@ -16,7 +16,7 @@ import type {
   UserAnswerRecord,
 } from "./demo-test.types";
 import { useDemoTestTimer } from "./use-demo-test-timer";
-import { useFullscreenToggle } from "./use-fullscreen-toggle";
+import { useFullscreenToggle } from "@/hooks/use-fullscreen-toggle";
 import {
   computePaletteSummaryCounts,
   getQuestionPaletteStatus,

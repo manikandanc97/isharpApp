@@ -3,8 +3,16 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import { diffChangedFields } from '../audit-logs/audit-log.sanitizer.js';
+import { AuditLogService } from '../audit-logs/audit-log.service.js';
+import {
+  AUDIT_ACTIONS,
+  AUDIT_MODULES,
+  type AuditRequestContext,
+} from '../audit-logs/audit-log.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   convertExternalStudentRecord,
@@ -23,7 +31,6 @@ import {
   deleteAdminRoleRecord,
   getAdminResultsOverview,
   getSystemSettingsRecord,
-  listAdminAuditLogs,
   listAdminRolesRecord,
   updateAdminRoleRecord,
   updateSystemSettingsRecord,
@@ -64,7 +71,10 @@ const userSelect = {
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly auditLogService?: AuditLogService,
+  ) {}
 
   private overviewCache: { data: unknown; expiresAt: number } | null = null;
   private readonly OVERVIEW_CACHE_TTL_MS = 15_000;
@@ -283,25 +293,97 @@ export class AdminService {
     });
   }
 
-  async createInternalStudent(actor: AuthUser, body: unknown) {
+  async createInternalStudent(
+    actor: AuthUser,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
     const res = await createInternalStudentRecord(this.prisma, actor, body);
+    await this.auditLogService?.record({
+      actor,
+      action: AUDIT_ACTIONS.CREATE,
+      module: AUDIT_MODULES.STUDENTS,
+      targetEntityType: 'Student',
+      targetEntityId: res.id,
+      targetEntityName: res.fullName || res.studentId,
+      details: `Added internal student ${res.fullName} (${res.studentId}).`,
+      newValues: {
+        studentId: res.studentId,
+        fullName: res.fullName,
+        email: res.email,
+        isActive: res.isActive,
+      },
+      context,
+    });
     this.invalidateOverviewCache();
     return res;
   }
 
-  async updateInternalStudent(actor: AuthUser, id: string, body: unknown) {
+  async updateInternalStudent(
+    actor: AuthUser,
+    id: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    const before = await this.prisma.trustedInstitutionStudent?.findUnique?.({
+      where: { id },
+      select: { fullName: true, email: true, isActive: true, studentId: true },
+    });
     const res = await updateInternalStudentRecord(this.prisma, actor, id, body);
+    const { previousValues, newValues } = diffChangedFields(
+      before as Record<string, unknown> | null,
+      res as unknown as Record<string, unknown>,
+      ['fullName', 'email', 'isActive'],
+    );
+    await this.auditLogService?.record({
+      actor,
+      action: AUDIT_ACTIONS.UPDATE,
+      module: AUDIT_MODULES.STUDENTS,
+      targetEntityType: 'Student',
+      targetEntityId: res.id,
+      targetEntityName: res.fullName || res.studentId,
+      details: `Updated internal student ${res.fullName} (${res.studentId}).`,
+      previousValues,
+      newValues,
+      context,
+    });
     this.invalidateOverviewCache();
     return res;
   }
 
-  async deleteInternalStudent(actor: AuthUser, id: string) {
+  async deleteInternalStudent(
+    actor: AuthUser,
+    id: string,
+    context?: AuditRequestContext,
+  ) {
+    const before = await this.prisma.trustedInstitutionStudent?.findUnique?.({
+      where: { id },
+      select: { id: true, fullName: true, studentId: true, email: true },
+    });
     const res = await deleteInternalStudentRecord(this.prisma, actor, id);
+    await this.auditLogService?.record({
+      actor,
+      action: AUDIT_ACTIONS.DELETE,
+      module: AUDIT_MODULES.STUDENTS,
+      targetEntityType: 'Student',
+      targetEntityId: id,
+      targetEntityName: before?.fullName || before?.studentId || id,
+      details: `Removed internal student ${before?.fullName || id}.`,
+      previousValues: before
+        ? { studentId: before.studentId, fullName: before.fullName, email: before.email }
+        : null,
+      context,
+    });
     this.invalidateOverviewCache();
     return res;
   }
 
-  async setUserStatus(actor: AuthUser, profileId: string, body: unknown) {
+  async setUserStatus(
+    actor: AuthUser,
+    profileId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw new BadRequestException('A status update object is required');
     }
@@ -331,10 +413,33 @@ export class AdminService {
       );
     }
 
-    const updated = await this.prisma.userProfile.update({
-      where: { id: profileId },
-      data: { isActive },
-      select: userSelect,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.userProfile.update({
+        where: { id: profileId },
+        data: { isActive },
+        select: userSelect,
+      });
+
+      const isAdminTarget = targetRoles.some(
+        (role) => role === 'ADMIN' || role === 'SUPERADMIN',
+      );
+      await this.auditLogService?.record(
+        {
+          actor,
+          action: AUDIT_ACTIONS.ACCESS_CHANGE,
+          module: isAdminTarget ? AUDIT_MODULES.ROLES : AUDIT_MODULES.STUDENTS,
+          targetEntityType: isAdminTarget ? 'AdminAccount' : 'StudentAccount',
+          targetEntityId: user.id,
+          targetEntityName: user.displayName || user.email || user.id,
+          details: `${isActive ? 'Activated' : 'Deactivated'} account for ${user.displayName || user.email}.`,
+          previousValues: { isActive: target.isActive },
+          newValues: { isActive },
+          context,
+        },
+        tx,
+      );
+
+      return user;
     });
     this.invalidateOverviewCache();
     return {
@@ -344,13 +449,32 @@ export class AdminService {
     };
   }
 
-  async setStudentAccess(actor: AuthUser, membershipId: string, body: unknown) {
+  async setStudentAccess(
+    actor: AuthUser,
+    membershipId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
     const res = await setStudentAccessRecord(
       this.prisma,
       actor,
       membershipId,
       body,
     );
+    await this.auditLogService?.record({
+      actor,
+      action: AUDIT_ACTIONS.ACCESS_CHANGE,
+      module: AUDIT_MODULES.STUDENTS,
+      targetEntityType: 'StudentMembership',
+      targetEntityId: membershipId,
+      targetEntityName: res.studentId,
+      details: `Updated student access for ${res.studentId} (${res.studentCategory}, payment: ${res.paymentStatus}).`,
+      newValues: {
+        studentCategory: res.studentCategory,
+        paymentStatus: res.paymentStatus,
+      },
+      context,
+    });
     this.invalidateOverviewCache();
     return res;
   }
@@ -359,6 +483,7 @@ export class AdminService {
     actor: AuthUser,
     membershipId: string,
     body: unknown,
+    context?: AuditRequestContext,
   ) {
     const result = await convertExternalStudentRecord(
       this.prisma,
@@ -366,6 +491,17 @@ export class AdminService {
       membershipId,
       body,
     );
+    await this.auditLogService?.record({
+      actor,
+      action: AUDIT_ACTIONS.ACCESS_CHANGE,
+      module: AUDIT_MODULES.STUDENTS,
+      targetEntityType: 'StudentMembership',
+      targetEntityId: membershipId,
+      targetEntityName: result.studentId,
+      details: `Converted external student to internal (${result.studentId}).`,
+      newValues: { studentCategory: 'INTERNAL', studentId: result.studentId },
+      context,
+    });
     this.invalidateOverviewCache();
     return result;
   }
@@ -420,21 +556,70 @@ export class AdminService {
     });
   }
 
-  async createCourse(body: unknown) {
+  async createCourse(
+    actor: AuthUser,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
     const input = parseCoursePayload(body, true);
-    const created = await this.prisma.course.create({ data: input });
+    const created = await this.prisma.$transaction(async (tx) => {
+      const course = await tx.course.create({ data: input });
+      await this.auditLogService?.record(
+        {
+          actor,
+          action: AUDIT_ACTIONS.CREATE,
+          module: AUDIT_MODULES.COURSES,
+          targetEntityType: 'Course',
+          targetEntityId: course.id,
+          targetEntityName: course.title,
+          details: `Created course ${course.title} (${course.code}).`,
+          newValues: { code: course.code, title: course.title, isActive: course.isActive },
+          context,
+        },
+        tx,
+      );
+      return course;
+    });
     this.invalidateCatalogCache();
     this.invalidateOverviewCache();
     return created;
   }
 
-  async updateCourse(id: string, body: unknown) {
+  async updateCourse(
+    actor: AuthUser,
+    id: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
     const input = parseCoursePayload(body, false);
     const existing = await this.prisma.course.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Course not found');
-    const updated = await this.prisma.course.update({
-      where: { id },
-      data: input,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const course = await tx.course.update({
+        where: { id },
+        data: input,
+      });
+      const { previousValues, newValues } = diffChangedFields(
+        existing as unknown as Record<string, unknown>,
+        course as unknown as Record<string, unknown>,
+        ['code', 'title', 'description', 'isActive'],
+      );
+      await this.auditLogService?.record(
+        {
+          actor,
+          action: AUDIT_ACTIONS.UPDATE,
+          module: AUDIT_MODULES.COURSES,
+          targetEntityType: 'Course',
+          targetEntityId: course.id,
+          targetEntityName: course.title,
+          details: `Updated course ${course.title} (${course.code}).`,
+          previousValues,
+          newValues,
+          context,
+        },
+        tx,
+      );
+      return course;
     });
     this.invalidateCatalogCache();
     this.invalidateOverviewCache();
@@ -449,35 +634,61 @@ export class AdminService {
     return getSystemSettingsRecord(this.prisma);
   }
 
-  updateSystemSettings(actor: AuthUser, body: unknown, ipAddress?: string) {
-    return updateSystemSettingsRecord(this.prisma, actor, body, ipAddress);
+  updateSystemSettings(
+    actor: AuthUser,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return updateSystemSettingsRecord(
+      this.prisma,
+      actor,
+      body,
+      context,
+      this.auditLogService,
+    );
   }
 
   listRoles() {
     return listAdminRolesRecord(this.prisma);
   }
 
-  createRole(actor: AuthUser, body: unknown, ipAddress?: string) {
-    return createAdminRoleRecord(this.prisma, actor, body, ipAddress);
+  createRole(actor: AuthUser, body: unknown, context?: AuditRequestContext) {
+    return createAdminRoleRecord(
+      this.prisma,
+      actor,
+      body,
+      context,
+      this.auditLogService,
+    );
   }
 
   updateRole(
     actor: AuthUser,
     roleId: string,
     body: unknown,
-    ipAddress?: string,
+    context?: AuditRequestContext,
   ) {
-    return updateAdminRoleRecord(this.prisma, actor, roleId, body, ipAddress);
+    return updateAdminRoleRecord(
+      this.prisma,
+      actor,
+      roleId,
+      body,
+      context,
+      this.auditLogService,
+    );
   }
 
-  deleteRole(actor: AuthUser, roleId: string, ipAddress?: string) {
-    return deleteAdminRoleRecord(this.prisma, actor, roleId, ipAddress);
-  }
-
-  listAuditLogs(
-    moduleFilter?: string,
-    pagination?: { page: number; limit: number },
+  deleteRole(
+    actor: AuthUser,
+    roleId: string,
+    context?: AuditRequestContext,
   ) {
-    return listAdminAuditLogs(this.prisma, moduleFilter, pagination);
+    return deleteAdminRoleRecord(
+      this.prisma,
+      actor,
+      roleId,
+      context,
+      this.auditLogService,
+    );
   }
 }

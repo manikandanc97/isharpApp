@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, Trophy, X } from "lucide-react";
+import { Trophy } from "lucide-react";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import { TablePagination } from "@/components/admin/admin-helpers";
 import type { ResultsOverview } from "@/lib/results-store";
 
@@ -68,25 +69,13 @@ export function ResultsLeaderboardTable({
               ))}
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={searchQuery}
-                onChange={(e) => onSearchQueryChange(e.target.value)}
-                placeholder="Search student or ID..."
-                className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-brand-blue focus:ring-2 focus:ring-blue-100/60"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchQueryChange("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={onSearchQueryChange}
+              placeholder="Search student or ID..."
+              className="relative w-full sm:w-64"
+              inputClassName="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-brand-blue focus:ring-2 focus:ring-blue-100/60"
+            />
           </div>
         </div>
       </div>

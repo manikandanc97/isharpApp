@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -11,15 +12,21 @@ import {
   FileQuestion,
   Info,
   Play,
-  Search,
   ShieldCheck,
-  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import { formatDate } from "./student-helpers";
-import { MockInstructionsDialog } from "./student-mock-instructions-dialog";
 import type { StudentPortalData } from "./student-types";
+
+const MockInstructionsDialog = dynamic(
+  () =>
+    import("./student-mock-instructions-dialog").then(
+      (m) => m.MockInstructionsDialog,
+    ),
+  { ssr: false },
+);
 
 interface StudentMocksTabProps {
   data: StudentPortalData;
@@ -118,26 +125,13 @@ export function StudentMocksTab({ data }: StudentMocksTabProps) {
         )}
 
         {/* Search Input */}
-        <div className="relative mt-4">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tests by name or category..."
-            className="h-10 w-full rounded-2xl border border-slate-200 bg-slate-50/50 pl-10 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-brand-red focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-red/10 sm:text-sm"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-600 focus:outline-none"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search tests by name or category..."
+          className="relative mt-4"
+          inputClassName="h-10 w-full rounded-2xl border border-slate-200 bg-slate-50/50 pl-10 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-brand-red focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-red/10 sm:text-sm"
+        />
       </section>
 
       {/* Tests List */}
@@ -307,11 +301,13 @@ export function StudentMocksTab({ data }: StudentMocksTabProps) {
       </div>
 
       {/* Guidelines Modal */}
-      <MockInstructionsDialog
-        mock={selectedMock}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-      />
+      {dialogOpen && (
+        <MockInstructionsDialog
+          mock={selectedMock}
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+        />
+      )}
     </div>
   );
 }

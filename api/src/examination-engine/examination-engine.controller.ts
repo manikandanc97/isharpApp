@@ -11,6 +11,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth-user.js';
+import {
+  resolveClientIp,
+  resolveRequestId,
+} from '../audit-logs/audit-log.sanitizer.js';
+import { AuditLogService } from '../audit-logs/audit-log.service.js';
+import { AUDIT_ACTIONS, AUDIT_MODULES } from '../audit-logs/audit-log.types.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -25,7 +31,10 @@ import { ExaminationEngineService } from './examination-engine.service.js';
 @Controller('api/exam')
 @UseGuards(AuthGuard)
 export class ExaminationEngineController {
-  constructor(private readonly service: ExaminationEngineService) {}
+  constructor(
+    private readonly service: ExaminationEngineService,
+    private readonly auditLogService: AuditLogService,
+  ) {}
 
   // --------------------------------------------------------------------------
   // STUDENT EXAMINATION ENDPOINTS
@@ -106,24 +115,51 @@ export class ExaminationEngineController {
   @Post('admin/tests/:testId/audit-answer-key')
   @UseGuards(RolesGuard)
   @Roles('ADMIN', 'SUPERADMIN')
-  auditAnswerKey(
+  async auditAnswerKey(
     @Req() req: AuthenticatedRequest,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
     @Body() body: unknown,
   ) {
-    return this.service.auditAnswerKeyChange(
+    const res = await this.service.auditAnswerKeyChange(
       req.user.profileId,
       testId,
       parseAnswerKeyAuditDto(body),
     );
+    await this.auditLogService.record({
+      actor: req.user,
+      action: AUDIT_ACTIONS.UPDATE,
+      module: AUDIT_MODULES.RESULTS,
+      targetEntityType: 'AssessmentTest',
+      targetEntityId: testId,
+      details: `Recorded answer-key correction for test ${testId}.`,
+      context: {
+        ipAddress: resolveClientIp(req),
+        requestId: resolveRequestId(req),
+      },
+    });
+    return res;
   }
 
   @Post('admin/tests/:testId/recalculate')
   @UseGuards(RolesGuard)
   @Roles('ADMIN', 'SUPERADMIN')
-  recalculateTestResults(
+  async recalculateTestResults(
+    @Req() req: AuthenticatedRequest,
     @Param('testId', new ParseUUIDPipe({ version: '4' })) testId: string,
   ) {
-    return this.service.recalculateTestResults(testId);
+    const res = await this.service.recalculateTestResults(testId);
+    await this.auditLogService.record({
+      actor: req.user,
+      action: AUDIT_ACTIONS.RESET,
+      module: AUDIT_MODULES.RESULTS,
+      targetEntityType: 'AssessmentTest',
+      targetEntityId: testId,
+      details: `Recalculated examination results for test ${testId}.`,
+      context: {
+        ipAddress: resolveClientIp(req),
+        requestId: resolveRequestId(req),
+      },
+    });
+    return res;
   }
 }

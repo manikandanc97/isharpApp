@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +20,7 @@ import {
   type ScreenModuleId,
   type ScreenPermission,
 } from "@/lib/roles-store";
+import { RolePermissionSelector } from "./role-permission-selector";
 
 interface RoleEditorDialogProps {
   open: boolean;
@@ -214,130 +214,13 @@ export function RoleEditorDialog({
             />
           </div>
 
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Screen &amp; Action Permissions
-              </Label>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() => applyPreset("full")}
-                >
-                  Full Control
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() => applyPreset("view")}
-                >
-                  View Only
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => applyPreset("clear")}
-                >
-                  Clear All
-                </Button>
-              </div>
-            </div>
-
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-3.5 py-2.5">Screen / Module</th>
-                    <th className="px-2.5 py-2.5 text-center">View</th>
-                    <th className="px-2.5 py-2.5 text-center">Create</th>
-                    <th className="px-2.5 py-2.5 text-center">Edit</th>
-                    <th className="px-2.5 py-2.5 text-center">Delete</th>
-                    <th className="px-2.5 py-2.5 text-center">All</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {permissions.map((perm) => {
-                    const allChecked =
-                      perm.canRead && perm.canCreate && perm.canEdit && perm.canDelete;
-                    const lockedRolesRow = isAdminSystemRole && perm.screenId === "roles";
-
-                    return (
-                      <tr key={perm.screenId} className="hover:bg-slate-50/60">
-                        <td className="px-3.5 py-2.5 font-medium text-slate-800">
-                          <span className="inline-flex items-center gap-1.5">
-                            {perm.module}
-                            {lockedRolesRow && (
-                              <Lock
-                                className="size-3 text-slate-400"
-                                aria-label="Protected admin permission"
-                              />
-                            )}
-                          </span>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-center">
-                          <div className="flex justify-center">
-                            <Checkbox
-                              checked={perm.canRead}
-                              disabled={lockedRolesRow}
-                              onCheckedChange={(checked) =>
-                                toggleAction(perm.screenId, "canRead", Boolean(checked))
-                              }
-                            />
-                          </div>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-center">
-                          <div className="flex justify-center">
-                            <Checkbox
-                              checked={perm.canCreate}
-                              onCheckedChange={(checked) =>
-                                toggleAction(perm.screenId, "canCreate", Boolean(checked))
-                              }
-                            />
-                          </div>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-center">
-                          <div className="flex justify-center">
-                            <Checkbox
-                              checked={perm.canEdit}
-                              disabled={lockedRolesRow}
-                              onCheckedChange={(checked) =>
-                                toggleAction(perm.screenId, "canEdit", Boolean(checked))
-                              }
-                            />
-                          </div>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-center">
-                          <div className="flex justify-center">
-                            <Checkbox
-                              checked={perm.canDelete}
-                              onCheckedChange={(checked) =>
-                                toggleAction(perm.screenId, "canDelete", Boolean(checked))
-                              }
-                            />
-                          </div>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-center">
-                          <div className="flex justify-center">
-                            <Checkbox
-                              checked={allChecked}
-                              disabled={lockedRolesRow}
-                              onCheckedChange={(checked) =>
-                                toggleRowAll(perm.screenId, Boolean(checked))
-                              }
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <RolePermissionSelector
+            permissions={permissions}
+            isAdminSystemRole={isAdminSystemRole}
+            onToggleAction={toggleAction}
+            onToggleRowAll={toggleRowAll}
+            onApplyPreset={applyPreset}
+          />
 
           <DialogFooter>
             <Button

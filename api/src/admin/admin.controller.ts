@@ -13,11 +13,22 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/auth-user.js';
+import {
+  resolveClientIp,
+  resolveRequestId,
+} from '../audit-logs/audit-log.sanitizer.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { parsePaginationQuery } from '../common/utils/request-validation.util.js';
 import { InstitutionMembershipsService } from '../institution-memberships/institution-memberships.service.js';
 import { AdminService } from './admin.service.js';
+
+function auditContext(request: AuthenticatedRequest) {
+  return {
+    ipAddress: resolveClientIp(request),
+    requestId: resolveRequestId(request),
+  };
+}
 
 @Controller('api/admin')
 @UseGuards(AuthGuard, RolesGuard)
@@ -68,7 +79,11 @@ export class AdminController {
     @Req() request: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
-    return this.admin.createInternalStudent(request.user, body);
+    return this.admin.createInternalStudent(
+      request.user,
+      body,
+      auditContext(request),
+    );
   }
 
   @Patch('internal-students/:id')
@@ -77,7 +92,12 @@ export class AdminController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: unknown,
   ) {
-    return this.admin.updateInternalStudent(request.user, id, body);
+    return this.admin.updateInternalStudent(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
   }
 
   @Delete('internal-students/:id')
@@ -85,7 +105,11 @@ export class AdminController {
     @Req() request: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.admin.deleteInternalStudent(request.user, id);
+    return this.admin.deleteInternalStudent(
+      request.user,
+      id,
+      auditContext(request),
+    );
   }
 
   @Patch('users/:id/status')
@@ -94,7 +118,12 @@ export class AdminController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: unknown,
   ) {
-    return this.admin.setUserStatus(request.user, id, body);
+    return this.admin.setUserStatus(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
   }
 
   @Get('memberships')
@@ -117,7 +146,12 @@ export class AdminController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: unknown,
   ) {
-    return this.admin.setStudentAccess(request.user, id, body);
+    return this.admin.setStudentAccess(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
   }
 
   @Post('memberships/:id/convert-to-internal')
@@ -126,7 +160,12 @@ export class AdminController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: unknown,
   ) {
-    return this.admin.convertExternalStudent(request.user, id, body);
+    return this.admin.convertExternalStudent(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
   }
 
   @Get('catalog')
@@ -135,16 +174,22 @@ export class AdminController {
   }
 
   @Post('courses')
-  createCourse(@Body() body: unknown) {
-    return this.admin.createCourse(body);
+  createCourse(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    return this.admin.createCourse(request.user, body, auditContext(request));
   }
 
   @Patch('courses/:id')
   updateCourse(
+    @Req() request: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: unknown,
   ) {
-    return this.admin.updateCourse(id, body);
+    return this.admin.updateCourse(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
   }
 
   @Get('results')
@@ -167,7 +212,11 @@ export class AdminController {
     @Req() request: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
-    return this.admin.updateSystemSettings(request.user, body, request.ip);
+    return this.admin.updateSystemSettings(
+      request.user,
+      body,
+      auditContext(request),
+    );
   }
 
   @Get('roles')
@@ -178,7 +227,7 @@ export class AdminController {
   @Post('roles')
   @Roles('SUPERADMIN')
   createRole(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
-    return this.admin.createRole(request.user, body, request.ip);
+    return this.admin.createRole(request.user, body, auditContext(request));
   }
 
   @Patch('roles/:id')
@@ -188,7 +237,12 @@ export class AdminController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() body: unknown,
   ) {
-    return this.admin.updateRole(request.user, id, body, request.ip);
+    return this.admin.updateRole(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
   }
 
   @Delete('roles/:id')
@@ -197,19 +251,6 @@ export class AdminController {
     @Req() request: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.admin.deleteRole(request.user, id, request.ip);
-  }
-
-  @Get('audit-logs')
-  auditLogs(
-    @Query('module') module?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const pagination =
-      page !== undefined || limit !== undefined
-        ? parsePaginationQuery(page, limit, 50, 100)
-        : undefined;
-    return this.admin.listAuditLogs(module, pagination);
+    return this.admin.deleteRole(request.user, id, auditContext(request));
   }
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-
-import { getLoginErrorMessage, getSignupErrorMessage } from "./auth-error";
+import { ApiClientError } from "./api-client";
+import {
+  formatCompleteLoginError,
+  getLoginErrorMessage,
+  getSignupErrorMessage,
+} from "./auth-error";
 
 describe("signup error messages", () => {
   it("replaces Supabase's email quota error with an actionable message", () => {
@@ -70,5 +74,38 @@ describe("login error messages", () => {
         message: "Database unavailable",
       }),
     ).toBe("Unable to sign in right now. Please try again.");
+  });
+});
+
+describe("formatCompleteLoginError", () => {
+  const opts = {
+    forbiddenMessage: "Forbidden portal",
+    timeoutMessage: "Request timed out",
+    networkMessage: "Network unreachable",
+    fallbackMessage: "Fallback error",
+  };
+
+  it("maps 401, 403, 429, 504, and 503 ApiClientErrors accurately", () => {
+    expect(formatCompleteLoginError(new ApiClientError("x", 401), opts)).toBe(
+      "Your session could not be verified. Please sign in again.",
+    );
+    expect(formatCompleteLoginError(new ApiClientError("x", 403), opts)).toBe(
+      "Forbidden portal",
+    );
+    expect(formatCompleteLoginError(new ApiClientError("x", 429), opts)).toBe(
+      "Too many sign-in attempts. Please wait a minute and try again.",
+    );
+    expect(formatCompleteLoginError(new ApiClientError("x", 504), opts)).toBe(
+      "Request timed out",
+    );
+    expect(formatCompleteLoginError(new ApiClientError("x", 503), opts)).toBe(
+      "The authorization service is temporarily unavailable. Please try again.",
+    );
+  });
+
+  it("falls back to networkMessage for non-ApiClientError failures", () => {
+    expect(formatCompleteLoginError(new Error("boom"), opts)).toBe(
+      "Network unreachable",
+    );
   });
 });

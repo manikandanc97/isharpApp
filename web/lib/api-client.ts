@@ -33,145 +33,105 @@ export function createApiClient({
 }: ApiClientOptions) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl);
 
+  async function executeRequest(
+    path: string,
+    options: ApiRequestOptions = {},
+    allowFormData = true,
+  ): Promise<Response> {
+    const {
+      accessToken,
+      body,
+      headers: requestHeaders,
+      signal: externalSignal,
+      timeoutMs: requestTimeoutMs,
+      ...requestInit
+    } = options;
+    const controller = new AbortController();
+    const timeoutMs = requestTimeoutMs ?? defaultTimeoutMs;
+    const onExternalAbort = () => controller.abort(externalSignal?.reason);
+    if (externalSignal?.aborted) onExternalAbort();
+    else externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+    const timeout = setTimeout(
+      () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
+      timeoutMs,
+    );
+
+    const isFormData =
+      allowFormData && typeof FormData !== 'undefined' && body instanceof FormData;
+    const headers = new Headers(requestHeaders);
+    if (accessToken) {
+      headers.set('Authorization', `Bearer ${accessToken}`);
+    }
+    if (body !== undefined && !isFormData && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (isFormData) {
+      headers.delete('Content-Type');
+    }
+
+    const serializedBody: BodyInit | undefined =
+      body === undefined
+        ? undefined
+        : isFormData || typeof body === 'string'
+          ? (body as BodyInit)
+          : JSON.stringify(body);
+
+    try {
+      const fullUrl = joinUrl(normalizedBaseUrl, path);
+      return await fetchImpl(fullUrl, {
+        ...requestInit,
+        body: serializedBody,
+        headers,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (error instanceof ApiClientError) throw error;
+      if (externalSignal?.aborted) {
+        throw error instanceof Error
+          ? error
+          : new DOMException('Request aborted', 'AbortError');
+      }
+      if (controller.signal.aborted) {
+        throw new ApiClientError('API request timed out', 408);
+      }
+      throw new ApiClientError('API request failed', 0);
+    } finally {
+      clearTimeout(timeout);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    }
+  }
+
   return {
     async request<T>(
       path: string,
       options: ApiRequestOptions = {},
     ): Promise<T> {
-      const {
-        accessToken,
-        body,
-        headers: requestHeaders,
-        signal: externalSignal,
-        timeoutMs: requestTimeoutMs,
-        ...requestInit
-      } = options;
-      const controller = new AbortController();
-      const timeoutMs = requestTimeoutMs ?? defaultTimeoutMs;
-      const onExternalAbort = () => controller.abort(externalSignal?.reason);
-      if (externalSignal?.aborted) onExternalAbort();
-      else externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
-      const timeout = setTimeout(
-        () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
-        timeoutMs,
-      );
-
-      const isFormData =
-        typeof FormData !== 'undefined' && body instanceof FormData;
-      const headers = new Headers(requestHeaders);
-      if (accessToken) {
-        headers.set('Authorization', `Bearer ${accessToken}`);
+      const response = await executeRequest(path, options, true);
+      const payload = await parseJsonResponse(response);
+      if (!response.ok) {
+        throw new ApiClientError(
+          getErrorMessage(payload, response.status),
+          response.status,
+          payload,
+        );
       }
-      if (body !== undefined && !isFormData && !headers.has('Content-Type')) {
-        headers.set('Content-Type', 'application/json');
-      }
-      if (isFormData) {
-        headers.delete('Content-Type');
-      }
-
-      const serializedBody: BodyInit | undefined =
-        body === undefined
-          ? undefined
-          : isFormData || typeof body === 'string'
-            ? (body as BodyInit)
-            : JSON.stringify(body);
-
-      try {
-        const fullUrl = joinUrl(normalizedBaseUrl, path);
-        const response = await fetchImpl(fullUrl, {
-          ...requestInit,
-          body: serializedBody,
-          headers,
-          signal: controller.signal,
-        });
-        const payload = await parseJsonResponse(response);
-        if (!response.ok) {
-          throw new ApiClientError(
-            getErrorMessage(payload, response.status),
-            response.status,
-            payload,
-          );
-        }
-        return payload as T;
-      } catch (error) {
-        if (error instanceof ApiClientError) throw error;
-        if (externalSignal?.aborted) {
-          throw error instanceof Error
-            ? error
-            : new DOMException('Request aborted', 'AbortError');
-        }
-        if (controller.signal.aborted) {
-          throw new ApiClientError('API request timed out', 408);
-        }
-        throw new ApiClientError('API request failed', 0);
-      } finally {
-        clearTimeout(timeout);
-        externalSignal?.removeEventListener('abort', onExternalAbort);
-      }
+      return payload as T;
     },
 
     async requestBlob(
       path: string,
       options: ApiRequestOptions = {},
     ): Promise<Blob> {
-      const {
-        accessToken,
-        body,
-        headers: requestHeaders,
-        signal: externalSignal,
-        timeoutMs: requestTimeoutMs,
-        ...requestInit
-      } = options;
-      const controller = new AbortController();
-      const timeoutMs = requestTimeoutMs ?? defaultTimeoutMs;
-      const onExternalAbort = () => controller.abort(externalSignal?.reason);
-      if (externalSignal?.aborted) onExternalAbort();
-      else externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
-      const timeout = setTimeout(
-        () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
-        timeoutMs,
-      );
-
-      const headers = new Headers(requestHeaders);
-      if (accessToken) {
-        headers.set('Authorization', `Bearer ${accessToken}`);
+      const response = await executeRequest(path, options, false);
+      if (!response.ok) {
+        const payload = await parseJsonResponse(response).catch(() => undefined);
+        throw new ApiClientError(
+          getErrorMessage(payload, response.status),
+          response.status,
+          payload,
+        );
       }
-      if (body !== undefined && !headers.has('Content-Type')) {
-        headers.set('Content-Type', 'application/json');
-      }
-
-      try {
-        const fullUrl = joinUrl(normalizedBaseUrl, path);
-        const response = await fetchImpl(fullUrl, {
-          ...requestInit,
-          body: body === undefined ? undefined : JSON.stringify(body),
-          headers,
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          const payload = await parseJsonResponse(response).catch(() => undefined);
-          throw new ApiClientError(
-            getErrorMessage(payload, response.status),
-            response.status,
-            payload,
-          );
-        }
-        return await response.blob();
-      } catch (error) {
-        if (error instanceof ApiClientError) throw error;
-        if (externalSignal?.aborted) {
-          throw error instanceof Error
-            ? error
-            : new DOMException('Request aborted', 'AbortError');
-        }
-        if (controller.signal.aborted) {
-          throw new ApiClientError('API request timed out', 408);
-        }
-        throw new ApiClientError('API request failed', 0);
-      } finally {
-        clearTimeout(timeout);
-        externalSignal?.removeEventListener('abort', onExternalAbort);
-      }
+      return await response.blob();
     },
   };
 }

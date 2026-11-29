@@ -19,6 +19,12 @@ import {
   DemoSettingsOptionsEditor,
   type CountOptionItem,
 } from "./demo-settings-options-editor";
+import {
+  DEFAULT_SELECTION_RULES,
+  PRESET_SUGGESTIONS,
+  normalizeCountOptions,
+  validateDemoCountOptions,
+} from "./demo-settings.utils";
 
 export interface DemoSettingsSavePayload {
   isEnabled: boolean;
@@ -47,55 +53,6 @@ interface SettingsBaseline {
 interface Props {
   config: DemoTestConfiguration;
   onSave: (next: DemoSettingsSavePayload) => Promise<void>;
-}
-
-const DEFAULT_SELECTION_RULES: DemoSelectionRules = {
-  autoRandomSelection: true,
-  visitorRepeatPrevention: true,
-  equivalentRepeatPrevention: true,
-  globalExposureBalancing: true,
-  recentPaperUniqueness: true,
-  recentPaperWindow: 25,
-  maxPaperOverlapRatio: 0.5,
-  shuffleQuestions: true,
-  shuffleOptions: true,
-  cooldownHours: 24,
-  strictNoRepeat: false,
-  smartReuseAfterExhaustion: true,
-  minUniquePoolSize: 12,
-  chapterDiversity: true,
-  questionTypeDiversity: true,
-  minImageQuestions: 0,
-  difficultyDistribution: { EASY: 40, MEDIUM: 40, HARD: 20 },
-  weightingMode: "WEIGHTED",
-};
-
-const PRESET_SUGGESTIONS: CountOptionItem[] = [
-  { count: 9, durationMinutes: 20, label: "Quick Sprint" },
-  { count: 15, durationMinutes: 20, label: "Standard Demo" },
-  { count: 30, durationMinutes: 40, label: "Mini Mock" },
-  { count: 45, durationMinutes: 60, label: "Subject Mock" },
-  { count: 90, durationMinutes: 90, label: "Half NEET" },
-];
-
-function normalizeCountOptions(
-  config: DemoTestConfiguration,
-): CountOptionItem[] {
-  if (config.countOptions?.length) {
-    return config.countOptions.map((o) => ({
-      count: o.count,
-      durationMinutes: o.durationMinutes,
-      label: o.label || `${o.count} Questions`,
-    }));
-  }
-  const fallbackCount = config.defaultQuestionCount || 15;
-  return [
-    {
-      count: fallbackCount,
-      durationMinutes: config.defaultDurationMinutes || 20,
-      label: `${fallbackCount} Questions`,
-    },
-  ];
 }
 
 export function DemoSettingsTab({ config, onSave }: Props) {
@@ -203,27 +160,10 @@ export function DemoSettingsTab({ config, onSave }: Props) {
     setValidationError("");
     setSavedNotice(false);
 
-    const seenCounts = new Set<number>();
-    for (const opt of countOptions) {
-      if (opt.count < 1 || opt.count > 180) {
-        setValidationError(
-          "Question count in each option must be between 1 and 180.",
-        );
-        return;
-      }
-      if (opt.durationMinutes < 1 || opt.durationMinutes > 240) {
-        setValidationError(
-          "Duration in each option must be between 1 and 240 minutes.",
-        );
-        return;
-      }
-      if (seenCounts.has(opt.count)) {
-        setValidationError(
-          `Duplicate question count (${opt.count} Qs). Each option must have a unique question count.`,
-        );
-        return;
-      }
-      seenCounts.add(opt.count);
+    const validationErr = validateDemoCountOptions(countOptions);
+    if (validationErr) {
+      setValidationError(validationErr);
+      return;
     }
 
     const normalizedOptions = countOptions.map((o) => ({

@@ -6,6 +6,8 @@ import {
   setAuthRedirectCookies,
 } from '@/lib/auth-redirect-cookies';
 import { getAuthTokenCookies } from '@/lib/supabase/proxy';
+import { getNestApiClient } from '@/lib/nest-api';
+import { getRequestAccessToken } from '@/lib/server-access-token';
 import { createClient } from '@/lib/supabase/server';
 import { isSecureCookieContext } from '@/lib/supabase/session-config';
 
@@ -26,6 +28,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const accessToken = await getRequestAccessToken(request);
+    if (accessToken) {
+      await getNestApiClient({ timeoutMs: 2_500 })
+        .request('/api/auth/logout-audit', {
+          method: 'POST',
+          accessToken,
+          cache: 'no-store',
+        })
+        .catch(() => undefined);
+    }
     const supabase = await createClient();
     await supabase.auth.signOut();
   } catch {

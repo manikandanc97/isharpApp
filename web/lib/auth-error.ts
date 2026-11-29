@@ -1,3 +1,5 @@
+import { ApiClientError } from "./api-client";
+
 type AuthErrorLike = {
   code?: string;
   message: string;
@@ -82,4 +84,51 @@ export function getLoginErrorMessage(error: unknown): string {
   }
 
   return "Invalid email or password.";
+}
+
+export function clearSessionNotice(): void {
+  fetch("/api/auth/session-notice", { method: "DELETE" }).catch(() => {});
+}
+
+export function formatCompleteLoginError(
+  error: unknown,
+  options: {
+    forbiddenMessage: string;
+    timeoutMessage: string;
+    networkMessage: string;
+    fallbackMessage: string;
+  },
+): string {
+  if (!(error instanceof ApiClientError)) {
+    return options.networkMessage;
+  }
+  if (error.status === 401) {
+    return "Your session could not be verified. Please sign in again.";
+  }
+  if (error.status === 403) {
+    return options.forbiddenMessage;
+  }
+  if (error.status === 409) {
+    return error.message || "Account profile conflict. Please contact support.";
+  }
+  if (error.status === 429) {
+    return "Too many sign-in attempts. Please wait a minute and try again.";
+  }
+  if (
+    error.status === 0 ||
+    error.message.toLowerCase().includes("fetch") ||
+    error.message.toLowerCase().includes("network")
+  ) {
+    return options.networkMessage;
+  }
+  if (error.status === 408 || error.status === 504) {
+    return options.timeoutMessage;
+  }
+  if (error.status === 502 || error.status === 503) {
+    return "The authorization service is temporarily unavailable. Please try again.";
+  }
+  if (error.status >= 500) {
+    return "An unexpected server error occurred. Please try again.";
+  }
+  return error.message || options.fallbackMessage;
 }

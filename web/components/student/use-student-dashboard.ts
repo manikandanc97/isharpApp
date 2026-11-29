@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { handleSessionExpired } from "@/lib/session-manager";
 import type { AuthenticatedSession } from "@/lib/auth-session";
@@ -17,7 +16,6 @@ export type StudentDashboardStatus =
 const DASHBOARD_LOAD_TIMEOUT_MS = 15_000;
 
 export function useStudentDashboard() {
-  useRouter();
   const [session, setSession] = useState<AuthenticatedSession | null>(null);
   const [portalData, setPortalData] = useState<StudentPortalData | null>(null);
   const [status, setStatus] = useState<StudentDashboardStatus>("loading");

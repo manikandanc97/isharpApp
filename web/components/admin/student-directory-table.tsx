@@ -1,6 +1,7 @@
 "use client";
 
-import { formatDate, initials, LightEmpty } from "./admin-helpers";
+import { formatDate, initials } from "./admin-helpers";
+import { EmptyState } from "@/components/shared/feedback/empty-state";
 import { RosterActions } from "./internal-student-manager";
 import { StudentActions } from "./student-actions";
 import type {
@@ -163,7 +164,7 @@ export function StudentDirectoryTable({
           })}
         </tbody>
       </table>
-      {!totalFiltered && <LightEmpty text="No matching students found." />}
+      {!totalFiltered && <EmptyState text="No matching students found." />}
     </div>
   );
 }

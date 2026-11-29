@@ -1,21 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Plus, RefreshCw } from "lucide-react";
+import { api } from "@/components/admin/admin-api";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/shared/feedback/confirm-dialog";
 import { AdminWorkspaceContentSkeleton } from "@/components/skeletons/admin-layout-skeleton";
-import { RoleEditorDialog } from "@/components/admin/roles/role-editor-dialog";
 import { RoleCardsGrid } from "@/components/admin/roles/role-cards-grid";
 import { RolePermissionsMatrix } from "@/components/admin/roles/role-permissions-matrix";
 import type { RoleDefinition, ScreenPermission } from "@/lib/roles-store";
+
+const RoleEditorDialog = dynamic(
+  () =>
+    import("@/components/admin/roles/role-editor-dialog").then(
+      (m) => m.RoleEditorDialog,
+    ),
+  { ssr: false },
+);
 
 interface RolesSectionProps {
   onNotice: (msg: string) => void;
@@ -36,66 +38,49 @@ export function RolesSection({ onNotice, onError }: RolesSectionProps) {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(
-    async (quiet = false) => {
+    async (quiet = false, signal?: AbortSignal) => {
       if (quiet) setRefreshing(true);
       else setLoading(true);
       try {
-        const res = await fetch("/api/admin/roles", { cache: "no-store" });
-        if (!res.ok) {
-          onError("Failed to load roles and permissions");
-          return;
-        }
-        const data = await res.json();
+        const data = await api<{ roles?: RoleDefinition[] } | RoleDefinition[]>(
+          "roles",
+          { signal },
+        );
+        if (signal?.aborted) return;
         setRoles(
-          Array.isArray(data?.roles)
-            ? data.roles
-            : Array.isArray(data)
-              ? data
+          Array.isArray(data)
+            ? data
+            : Array.isArray(data?.roles)
+              ? data.roles
               : [],
         );
         if (quiet) {
           onNotice("Roles & permissions synchronized");
         }
       } catch {
-        onError("Failed to load roles and permissions");
+        if (!signal?.aborted) {
+          onError("Failed to load roles and permissions");
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [onNotice, onError],
   );
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/admin/roles", { cache: "no-store" })
-      .then(async (res) => {
-        if (!active) return;
-        if (res.ok) {
-          const data = await res.json();
-          if (active) {
-            setRoles(
-              Array.isArray(data?.roles)
-                ? data.roles
-                : Array.isArray(data)
-                  ? data
-                  : [],
-            );
-          }
-        } else {
-          onError("Failed to load roles and permissions");
-        }
-      })
-      .catch(() => {
-        if (active) onError("Failed to load roles and permissions");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const controller = new AbortController();
+    const frameId = requestAnimationFrame(() => {
+      void loadData(false, controller.signal);
+    });
     return () => {
-      active = false;
+      cancelAnimationFrame(frameId);
+      controller.abort();
     };
-  }, [onError]);
+  }, [loadData]);
 
   const openCreateDialog = () => {
     setEditorMode("create");
@@ -117,21 +102,16 @@ export function RolesSection({ onNotice, onError }: RolesSectionProps) {
   }) => {
     setSaving(true);
     try {
-      const url =
+      const path =
         editorMode === "create"
-          ? "/api/admin/roles"
-          : `/api/admin/roles/${encodeURIComponent(selectedRole!.id)}`;
+          ? "roles"
+          : `roles/${encodeURIComponent(selectedRole!.id)}`;
       const method = editorMode === "create" ? "POST" : "PATCH";
 
-      const res = await fetch(url, {
+      await api(path, {
         method,
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(body?.message || "Failed to save role");
-      }
 
       setEditorOpen(false);
       onNotice(
@@ -149,20 +129,14 @@ export function RolesSection({ onNotice, onError }: RolesSectionProps) {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const res = await fetch(
-        `/api/admin/roles/${encodeURIComponent(deleteTarget.id)}`,
-        { method: "DELETE" },
-      );
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        onError(body?.message || "Failed to delete role");
-        return;
-      }
+      await api(`roles/${encodeURIComponent(deleteTarget.id)}`, {
+        method: "DELETE",
+      });
       onNotice(`Role "${deleteTarget.name}" deleted`);
       setDeleteTarget(null);
       await loadData(false);
-    } catch {
-      onError("Failed to delete role");
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to delete role");
     } finally {
       setDeleting(false);
     }
@@ -218,53 +192,30 @@ export function RolesSection({ onNotice, onError }: RolesSectionProps) {
 
       <RolePermissionsMatrix roles={roles} />
 
-      <RoleEditorDialog
-        key={`${editorMode}-${selectedRole?.id ?? "new"}-${editorOpen ? "open" : "closed"}`}
-        open={editorOpen}
-        mode={editorMode}
-        role={selectedRole}
-        saving={saving}
-        onOpenChange={setEditorOpen}
-        onSubmit={handleSaveRole}
-      />
+      {editorOpen && (
+        <RoleEditorDialog
+          key={`${editorMode}-${selectedRole?.id ?? "new"}`}
+          open={editorOpen}
+          mode={editorMode}
+          role={selectedRole}
+          saving={saving}
+          onOpenChange={setEditorOpen}
+          onSubmit={handleSaveRole}
+        />
+      )}
 
-      <Dialog
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Delete Role</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete{" "}
-              <span className="font-semibold text-slate-900">
-                {deleteTarget?.title} ({deleteTarget?.name})
-              </span>
-              ? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={deleting}
-              onClick={() => setDeleteTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleDeleteRole()}
-            >
-              {deleting ? "Deleting..." : "Delete Role"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onConfirm={handleDeleteRole}
+        isLoading={deleting}
+        variant="destructive"
+        title="Delete Role"
+        description={`Are you sure you want to delete ${deleteTarget?.title ?? ""} (${deleteTarget?.name ?? ""})? This action cannot be undone.`}
+        confirmLabel={deleting ? "Deleting..." : "Delete Role"}
+      />
     </div>
   );
 }

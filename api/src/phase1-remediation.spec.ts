@@ -366,9 +366,16 @@ describe('Phase 1 Enterprise Consistency Remediation Regression Suite', () => {
         studentAccess: null,
       };
 
-      await updateSystemSettingsRecord(prisma, actor, {
-        defaultPositiveMarks: 4,
-      });
+      await updateSystemSettingsRecord(
+        prisma,
+        actor,
+        { defaultPositiveMarks: 4 },
+        undefined,
+        {
+          record: async (input: unknown, tx?: { adminAuditLog?: { create?: (arg: unknown) => Promise<unknown> } }) =>
+            tx?.adminAuditLog?.create?.({ data: input }),
+        } as never,
+      );
       expect(prisma.systemSetting.upsert).toHaveBeenCalled();
       expect(prisma.adminAuditLog.create).toHaveBeenCalled();
 

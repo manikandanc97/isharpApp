@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatDisplayQuestionId } from "./question-format";
+import {
+  formatDisplayQuestionId,
+  formatOptionDisplayLabel,
+} from "./question-format";
 
 describe("formatDisplayQuestionId", () => {
   it("formats long generated hashes to short clean IDs", () => {
@@ -27,5 +30,20 @@ describe("formatDisplayQuestionId", () => {
     expect(formatDisplayQuestionId(null)).toBe("");
     expect(formatDisplayQuestionId(undefined)).toBe("");
     expect(formatDisplayQuestionId("")).toBe("");
+  });
+});
+
+describe("formatOptionDisplayLabel", () => {
+  it("maps legacy A/B/C/D labels to 1-4", () => {
+    expect(formatOptionDisplayLabel("A", 0)).toBe("1");
+    expect(formatOptionDisplayLabel("b", 1)).toBe("2");
+    expect(formatOptionDisplayLabel("C", 2)).toBe("3");
+    expect(formatOptionDisplayLabel("D", 3)).toBe("4");
+  });
+
+  it("preserves numeric labels and falls back to 1-based index", () => {
+    expect(formatOptionDisplayLabel("2", 0)).toBe("2");
+    expect(formatOptionDisplayLabel(null, 2)).toBe("3");
+    expect(formatOptionDisplayLabel("", 1)).toBe("2");
   });
 });

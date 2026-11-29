@@ -1,4 +1,4 @@
-import { LightSearchBox } from "./admin-helpers";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import type { StudentFilterCategory } from "./student-search-utils";
 
 export interface StudentSearchBarProps {
@@ -23,7 +23,7 @@ export function StudentSearchBar({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <LightSearchBox
+        <SearchInput
           value={query}
           onChange={onQueryChange}
           placeholder="Search name or student ID…"

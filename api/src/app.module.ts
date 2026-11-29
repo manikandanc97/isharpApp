@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { AuditLogModule } from './audit-logs/audit-log.module.js';
 import { AccessModule } from './access/access.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { InstitutionMembershipsModule } from './institution-memberships/institution-memberships.module.js';
@@ -24,6 +25,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
+    AuditLogModule,
     AccessModule,
     ProfilesModule,
     InstitutionMembershipsModule,

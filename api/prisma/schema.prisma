@@ -1131,17 +1131,27 @@ model SystemSetting {
 model AdminAuditLog {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   actorUserId      String?  @map("actor_user_id") @db.Uuid
+  actorName        String?  @map("actor_name") @db.VarChar(150)
   actorEmail       String   @map("actor_email") @db.VarChar(320)
   actorRole        String   @map("actor_role") @db.VarChar(50)
   action           String   @db.VarChar(80)
   module           String   @db.VarChar(50)
+  targetEntityType String?  @map("target_entity_type") @db.VarChar(80)
   targetEntityId   String?  @map("target_entity_id") @db.VarChar(64)
   targetEntityName String?  @map("target_entity_name") @db.VarChar(200)
   details          String   @db.Text
+  status           String   @default("SUCCESS") @db.VarChar(20)
+  previousValues   Json?    @map("previous_values")
+  newValues        Json?    @map("new_values")
+  metadata         Json?
   ipAddress        String?  @map("ip_address") @db.VarChar(64)
+  requestId        String?  @map("request_id") @db.VarChar(64)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([module, createdAt], map: "admin_audit_logs_module_created_idx")
+  @@index([action, createdAt], map: "admin_audit_logs_action_created_idx")
+  @@index([actorUserId, createdAt], map: "admin_audit_logs_actor_created_idx")
+  @@index([targetEntityType, targetEntityId], map: "admin_audit_logs_target_idx")
   @@index([createdAt], map: "admin_audit_logs_created_idx")
   @@map("admin_audit_logs")
 }

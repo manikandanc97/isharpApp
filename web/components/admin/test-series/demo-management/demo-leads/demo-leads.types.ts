@@ -72,26 +72,4 @@ export const FOLLOW_UP_BADGES: Record<FollowUpStatus, string> = {
   NOT_INTERESTED: "bg-slate-100 text-slate-600 border-slate-200",
 };
 
-export function formatLeadDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-export function formatLeadDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+export { formatDate as formatLeadDate, formatLeadDateTime } from "@/lib/format";

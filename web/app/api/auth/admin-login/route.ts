@@ -72,6 +72,16 @@ export async function POST(request: Request) {
 
       const message = getLoginErrorMessage(error);
 
+      if (!isNetworkError && !isServerError) {
+        void getNestApiClient({ timeoutMs: 3_000 })
+          .request('/api/auth/login-failed', {
+            method: 'POST',
+            body: { email: cleanEmail, reason: error?.message || 'Invalid credentials' },
+            cache: 'no-store',
+          })
+          .catch(() => undefined);
+      }
+
       return Response.json(
         { message },
         {
@@ -97,12 +107,27 @@ export async function POST(request: Request) {
     const isSuperadmin = session.roles.includes('SUPERADMIN');
     const isAdmin = session.roles.includes('ADMIN');
     if (!isAdmin && !isSuperadmin) {
+      void getNestApiClient({ timeoutMs: 3_000 })
+        .request('/api/auth/login-failed', {
+          method: 'POST',
+          body: { email: cleanEmail, reason: 'Non-administrator account' },
+          cache: 'no-store',
+        })
+        .catch(() => undefined);
       await supabase.auth.signOut();
       return Response.json(
         { message: 'This account does not have administrator access.' },
         { status: 403, headers: { 'Cache-Control': 'no-store, private' } },
       );
     }
+
+    void getNestApiClient({ timeoutMs: 3_000 })
+      .request('/api/auth/login-audit', {
+        method: 'POST',
+        accessToken: data.session.access_token,
+        cache: 'no-store',
+      })
+      .catch(() => undefined);
 
     return Response.json(
       {

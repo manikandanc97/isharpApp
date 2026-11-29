@@ -1,3 +1,4 @@
+import { downloadBlob } from "@/lib/download";
 import type { ResultsOverview } from "@/lib/results-store";
 
 export async function exportResultsLeaderboardToExcel(
@@ -48,12 +49,5 @@ export async function exportResultsLeaderboardToExcel(
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `isharp-neet-results-leaderboard-${Date.now()}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, `isharp-neet-results-leaderboard-${Date.now()}.xlsx`);
 }

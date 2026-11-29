@@ -5,6 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { diffChangedFields } from '../audit-logs/audit-log.sanitizer.js';
+import type { AuditLogService } from '../audit-logs/audit-log.service.js';
+import {
+  AUDIT_ACTIONS,
+  AUDIT_MODULES,
+  type AuditRequestContext,
+} from '../audit-logs/audit-log.types.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
@@ -59,104 +66,6 @@ function buildDefaultPermissionsForRole(roleName: string) {
   }));
 }
 
-export async function recordAdminAuditLog(
-  prisma: PrismaService,
-  actor: AuthUser,
-  entry: {
-    action: string;
-    module: string;
-    targetEntityId?: string | null;
-    targetEntityName?: string | null;
-    details: string;
-    ipAddress?: string | null;
-  },
-) {
-  if (!prisma.adminAuditLog?.create) return;
-  const actorRole = actor.roles.includes('SUPERADMIN')
-    ? 'SUPERADMIN'
-    : actor.roles[0] || 'ADMIN';
-  await prisma.adminAuditLog.create({
-    data: {
-      actorUserId: actor.profileId,
-      actorEmail: actor.email || actor.displayName || 'admin@isharpacademy.in',
-      actorRole,
-      action: entry.action.slice(0, 80),
-      module: entry.module.slice(0, 50),
-      targetEntityId: entry.targetEntityId ?? null,
-      targetEntityName: entry.targetEntityName?.slice(0, 200) ?? null,
-      details: entry.details,
-      ipAddress: entry.ipAddress?.slice(0, 64) ?? null,
-    },
-  });
-}
-
-export async function listAdminAuditLogs(
-  prisma: PrismaService,
-  moduleFilter?: string,
-  pagination?: { page: number; limit: number },
-) {
-  const normalizedModule = moduleFilter?.trim().toUpperCase();
-  const where =
-    normalizedModule && normalizedModule !== 'ALL'
-      ? { module: normalizedModule }
-      : undefined;
-  const orderBy = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
-
-  const mapLog = (log: {
-    id: string;
-    createdAt: Date;
-    actorEmail: string;
-    actorRole: string;
-    action: string;
-    module: string;
-    targetEntityId: string | null;
-    targetEntityName: string | null;
-    details: string;
-    ipAddress: string | null;
-  }) => ({
-    id: log.id,
-    timestamp: log.createdAt.toISOString(),
-    actorEmail: log.actorEmail,
-    actorRole: log.actorRole,
-    action: log.action,
-    module: log.module,
-    targetEntityId: log.targetEntityId,
-    targetEntityName: log.targetEntityName,
-    details: log.details,
-    ipAddress: log.ipAddress,
-  });
-
-  if (pagination) {
-    const page = Math.max(1, pagination.page);
-    const limit = Math.min(100, Math.max(1, pagination.limit));
-    const skip = (page - 1) * limit;
-    const [total, logs] = await Promise.all([
-      prisma.adminAuditLog.count({ where }),
-      prisma.adminAuditLog.findMany({
-        where,
-        orderBy,
-        skip,
-        take: limit,
-      }),
-    ]);
-    return {
-      items: logs.map(mapLog),
-      total,
-      page,
-      limit,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
-    };
-  }
-
-  const logs = await prisma.adminAuditLog.findMany({
-    where,
-    orderBy,
-    take: 200,
-  });
-
-  return logs.map(mapLog);
-}
-
 export async function getSystemSettingsRecord(prisma: PrismaService) {
   const existing = await prisma.systemSetting.findUnique({
     where: { id: 'default' },
@@ -168,7 +77,8 @@ export async function updateSystemSettingsRecord(
   prisma: PrismaService,
   actor: AuthUser,
   body: unknown,
-  ipAddress?: string,
+  context?: AuditRequestContext,
+  auditLogService?: AuditLogService,
 ) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new BadRequestException('Settings payload must be an object');
@@ -226,27 +136,57 @@ export async function updateSystemSettingsRecord(
     data.resultReleasePolicy = input.resultReleasePolicy;
   }
 
-  const updated = await prisma.systemSetting.upsert({
+  const previous = await prisma.systemSetting?.findUnique?.({
     where: { id: 'default' },
-    create: {
-      ...DEFAULT_SYSTEM_SETTINGS,
-      ...data,
-      updatedById: actor.profileId,
-    },
-    update: {
-      ...data,
-      updatedById: actor.profileId,
-    },
   });
 
-  await recordAdminAuditLog(prisma, actor, {
-    action: 'SETTINGS_UPDATED',
-    module: 'SETTINGS',
-    targetEntityId: 'default',
-    targetEntityName: updated.institutionName,
-    details: `Updated system settings (${Object.keys(data).join(', ') || 'no-op'})`,
-    ipAddress,
-  });
+  type TxClient = Parameters<Parameters<PrismaService['$transaction']>[0]>[0];
+  const execute = async (tx: TxClient) => {
+    const record = await tx.systemSetting.upsert({
+      where: { id: 'default' },
+      create: {
+        ...DEFAULT_SYSTEM_SETTINGS,
+        ...data,
+        updatedById: actor.profileId,
+      },
+      update: {
+        ...data,
+        updatedById: actor.profileId,
+      },
+    });
+
+    const changedKeys = Object.keys(data);
+    const { previousValues, newValues } = diffChangedFields(
+      (previous ?? DEFAULT_SYSTEM_SETTINGS) as Record<string, unknown>,
+      record as Record<string, unknown>,
+      changedKeys,
+    );
+
+    if (auditLogService) {
+      await auditLogService.record(
+        {
+          actor,
+          action: AUDIT_ACTIONS.CONFIGURATION_CHANGE,
+          module: AUDIT_MODULES.SETTINGS,
+          targetEntityType: 'SystemSettings',
+          targetEntityId: 'default',
+          targetEntityName: record.institutionName,
+          details: `Updated system settings (${changedKeys.join(', ') || 'no-op'}).`,
+          previousValues,
+          newValues,
+          context,
+        },
+        tx,
+      );
+    }
+
+    return record;
+  };
+
+  const updated =
+    typeof prisma.$transaction === 'function'
+      ? await prisma.$transaction(execute)
+      : await execute(prisma as unknown as TxClient);
 
   return updated;
 }
@@ -280,7 +220,8 @@ export async function createAdminRoleRecord(
   prisma: PrismaService,
   actor: AuthUser,
   body: unknown,
-  ipAddress?: string,
+  context?: AuditRequestContext,
+  auditLogService?: AuditLogService,
 ) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new BadRequestException('Role payload must be an object');
@@ -308,23 +249,35 @@ export async function createAdminRoleRecord(
     ? (input.permissions as Prisma.InputJsonValue)
     : [];
 
-  const created = await prisma.role.create({
-    data: {
-      name: rawName,
-      title,
-      description,
-      permissions,
-      isSystem: false,
-    },
-  });
+  const created = await prisma.$transaction(async (tx) => {
+    const role = await tx.role.create({
+      data: {
+        name: rawName,
+        title,
+        description,
+        permissions,
+        isSystem: false,
+      },
+    });
 
-  await recordAdminAuditLog(prisma, actor, {
-    action: 'ROLE_CREATED',
-    module: 'ROLES',
-    targetEntityId: created.id,
-    targetEntityName: created.name,
-    details: `Created role ${title} (${created.name})`,
-    ipAddress,
+    if (auditLogService) {
+      await auditLogService.record(
+        {
+          actor,
+          action: AUDIT_ACTIONS.CREATE,
+          module: AUDIT_MODULES.ROLES,
+          targetEntityType: 'Role',
+          targetEntityId: role.id,
+          targetEntityName: role.name,
+          details: `Created role ${title} (${role.name}).`,
+          newValues: { name: role.name, title: role.title, description: role.description },
+          context,
+        },
+        tx,
+      );
+    }
+
+    return role;
   });
 
   return {
@@ -343,7 +296,8 @@ export async function updateAdminRoleRecord(
   actor: AuthUser,
   roleId: string,
   body: unknown,
-  ipAddress?: string,
+  context?: AuditRequestContext,
+  auditLogService?: AuditLogService,
 ) {
   const existing = await prisma.role.findUnique({
     where: { id: roleId },
@@ -364,29 +318,57 @@ export async function updateAdminRoleRecord(
     throw new ForbiddenException('System role names cannot be modified');
   }
 
-  const updated = await prisma.role.update({
-    where: { id: roleId },
-    data: {
-      ...(typeof input.title === 'string' && input.title.trim()
-        ? { title: input.title.trim().slice(0, 100) }
-        : {}),
-      ...(typeof input.description === 'string'
-        ? { description: input.description.trim().slice(0, 255) }
-        : {}),
-      ...(Array.isArray(input.permissions)
-        ? { permissions: input.permissions as Prisma.InputJsonValue }
-        : {}),
-    },
-    include: { _count: { select: { userRoles: true } } },
-  });
+  const updated = await prisma.$transaction(async (tx) => {
+    const role = await tx.role.update({
+      where: { id: roleId },
+      data: {
+        ...(typeof input.title === 'string' && input.title.trim()
+          ? { title: input.title.trim().slice(0, 100) }
+          : {}),
+        ...(typeof input.description === 'string'
+          ? { description: input.description.trim().slice(0, 255) }
+          : {}),
+        ...(Array.isArray(input.permissions)
+          ? { permissions: input.permissions as Prisma.InputJsonValue }
+          : {}),
+      },
+      include: { _count: { select: { userRoles: true } } },
+    });
 
-  await recordAdminAuditLog(prisma, actor, {
-    action: 'ROLE_UPDATED',
-    module: 'ROLES',
-    targetEntityId: updated.id,
-    targetEntityName: updated.name,
-    details: `Updated permissions and metadata for ${updated.title || updated.name}`,
-    ipAddress,
+    const { previousValues, newValues } = diffChangedFields(
+      {
+        title: existing.title,
+        description: existing.description,
+        permissionsUpdated: false,
+      },
+      {
+        title: role.title,
+        description: role.description,
+        permissionsUpdated: Array.isArray(input.permissions),
+      },
+    );
+
+    if (auditLogService) {
+      await auditLogService.record(
+        {
+          actor,
+          action: Array.isArray(input.permissions)
+            ? AUDIT_ACTIONS.PERMISSION_CHANGE
+            : AUDIT_ACTIONS.UPDATE,
+          module: AUDIT_MODULES.ROLES,
+          targetEntityType: 'Role',
+          targetEntityId: role.id,
+          targetEntityName: role.name,
+          details: `Updated permissions and metadata for ${role.title || role.name}.`,
+          previousValues,
+          newValues,
+          context,
+        },
+        tx,
+      );
+    }
+
+    return role;
   });
 
   return {
@@ -404,7 +386,8 @@ export async function deleteAdminRoleRecord(
   prisma: PrismaService,
   actor: AuthUser,
   roleId: string,
-  ipAddress?: string,
+  context?: AuditRequestContext,
+  auditLogService?: AuditLogService,
 ) {
   const existing = await prisma.role.findUnique({
     where: { id: roleId },
@@ -422,15 +405,29 @@ export async function deleteAdminRoleRecord(
     );
   }
 
-  await prisma.role.delete({ where: { id: roleId } });
+  await prisma.$transaction(async (tx) => {
+    await tx.role.delete({ where: { id: roleId } });
 
-  await recordAdminAuditLog(prisma, actor, {
-    action: 'ROLE_DELETED',
-    module: 'ROLES',
-    targetEntityId: existing.id,
-    targetEntityName: existing.name,
-    details: `Deleted custom role ${existing.title || existing.name} (${existing.name})`,
-    ipAddress,
+    if (auditLogService) {
+      await auditLogService.record(
+        {
+          actor,
+          action: AUDIT_ACTIONS.DELETE,
+          module: AUDIT_MODULES.ROLES,
+          targetEntityType: 'Role',
+          targetEntityId: existing.id,
+          targetEntityName: existing.name,
+          details: `Deleted custom role ${existing.title || existing.name} (${existing.name}).`,
+          previousValues: {
+            name: existing.name,
+            title: existing.title,
+            description: existing.description,
+          },
+          context,
+        },
+        tx,
+      );
+    }
   });
 
   return { deleted: true, id: existing.id };

@@ -20,7 +20,7 @@ import type {
 } from "./exam.types";
 import { useExamAutosave } from "./use-exam-autosave";
 import { useExamTimer } from "./use-exam-timer";
-import { useFullscreenToggle } from "@/components/demo-test/use-fullscreen-toggle";
+import { useFullscreenToggle } from "@/hooks/use-fullscreen-toggle";
 import {
   computePaletteSummaryCounts,
   getQuestionPaletteStatus,

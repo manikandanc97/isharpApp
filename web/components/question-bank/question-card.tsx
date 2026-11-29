@@ -1,11 +1,14 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from "react";
 import { Check, Copy, ExternalLink, Eye, Pencil, Trash2 } from "lucide-react";
 import type { Question } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
-import { formatDisplayQuestionId } from "@/lib/question-format";
+import { BilingualQuestionText } from "@/components/shared/questions/bilingual-question-text";
+import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
+import {
+  formatDisplayQuestionId,
+  formatOptionDisplayLabel,
+} from "@/lib/question-format";
 
 export interface QuestionCardProps {
   question: Question;
@@ -32,9 +35,6 @@ export function QuestionCard({
   onPreview,
   onDelete,
 }: QuestionCardProps) {
-  const [diagramVisible, setDiagramVisible] = useState(true);
-  const [solutionDiagramVisible, setSolutionDiagramVisible] = useState(true);
-
   const difficultyBadge =
     question.difficulty === "EASY"
       ? "bg-emerald-50 text-emerald-700 border-emerald-100"
@@ -88,32 +88,24 @@ export function QuestionCard({
               )}
             </div>
             {/* Question Text: Tamil first and bold, English second */}
-            {languageViewMode === "TA" && question.textTa ? (
-              <p className="mt-2 text-sm font-bold text-slate-900 leading-snug line-clamp-3 font-serif">
-                {question.textTa}
-              </p>
-            ) : languageViewMode === "EN" && question.textEn ? (
-              <p className="mt-2 text-sm font-bold text-slate-900 leading-snug line-clamp-3">
-                {question.textEn}
-              </p>
-            ) : (
-              /* Bilingual: Tamil first (bold), English second */
-              <div className="mt-2 space-y-1.5">
-                {question.textTa && (
-                  <p className="text-sm font-bold text-slate-900 leading-snug line-clamp-3 font-serif">
-                    {question.textTa}
-                  </p>
-                )}
-                {question.textEn && (
-                  <p className={`text-sm leading-snug line-clamp-3 ${question.textTa ? "text-slate-600 font-medium" : "font-bold text-slate-900"}`}>
-                    {question.textEn}
-                  </p>
-                )}
-                {!question.textTa && !question.textEn && (
-                  <p className="text-sm font-bold text-slate-900">Image-based question</p>
-                )}
-              </div>
-            )}
+            <BilingualQuestionText
+              textTa={question.textTa}
+              textEn={question.textEn}
+              mode={languageViewMode}
+              order="ta-first"
+              className="mt-2 space-y-1.5"
+              taClassName="text-sm font-bold text-slate-900 leading-snug line-clamp-3 font-serif"
+              enClassName={`text-sm leading-snug line-clamp-3 ${
+                languageViewMode === "BILINGUAL" && question.textTa
+                  ? "text-slate-600 font-medium"
+                  : "font-bold text-slate-900"
+              }`}
+              fallback={
+                <p className="mt-2 text-sm font-bold text-slate-900">
+                  Image-based question
+                </p>
+              }
+            />
           </div>
         </div>
 
@@ -142,7 +134,7 @@ export function QuestionCard({
       </div>
 
       {/* Question Diagram (only shown if valid and not blank/dummy) */}
-      {question.questionImageUrl && diagramVisible && (
+      {question.questionImageUrl && (
         <div className="my-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/80 p-2.5">
           <div className="mb-1.5 flex items-center justify-between text-3xs font-semibold text-slate-500">
             <span>Question Diagram</span>
@@ -157,19 +149,11 @@ export function QuestionCard({
             </a>
           </div>
           <div className="flex justify-center bg-white rounded-lg p-1 border border-slate-100">
-            <img
+            <QuestionDiagram
               src={question.questionImageUrl}
               alt="Question diagram"
               className="max-h-48 w-full rounded object-contain"
-              onLoad={(e) => {
-                const target = e.currentTarget;
-                if (target.naturalWidth <= 1 && target.naturalHeight <= 1) {
-                  setDiagramVisible(false);
-                }
-              }}
-              onError={() => {
-                setDiagramVisible(false);
-              }}
+              hideOnError
             />
           </div>
         </div>
@@ -201,14 +185,7 @@ export function QuestionCard({
           )}
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {question.options.map((option, optIdx) => {
-              const legacy = ["A", "B", "C", "D"];
-              const legacyIdx = option.label ? legacy.indexOf(option.label.toUpperCase()) : -1;
-              const displayLabel =
-                legacyIdx !== -1
-                  ? String(legacyIdx + 1)
-                  : /^[0-9]+$/.test(option.label ?? "")
-                    ? String(option.label)
-                    : String(optIdx + 1);
+              const displayLabel = formatOptionDisplayLabel(option.label, optIdx);
               return (
                 <div
                   key={option.label || optIdx}
@@ -228,42 +205,32 @@ export function QuestionCard({
                         </span>
                       )}
                     </div>
-                    {languageViewMode === "TA" && option.textTa ? (
-                      <span className="mt-0.5 block font-semibold leading-relaxed font-serif text-slate-900">
-                        {option.textTa}
-                      </span>
-                    ) : languageViewMode === "EN" && option.textEn ? (
-                      <span className="mt-0.5 block font-medium leading-relaxed text-slate-900">
-                        {option.textEn}
-                      </span>
-                    ) : (
-                      /* Bilingual: Tamil first (important & prominent), then English */
-                      <div className="mt-0.5 space-y-0.5">
-                        {option.textTa && (
-                          <span className="block font-semibold leading-relaxed font-serif text-slate-900">
-                            {option.textTa}
-                          </span>
-                        )}
-                        {option.textEn && (
-                          <span className={`block leading-snug text-xs ${option.textTa ? "text-slate-500 font-normal" : "font-semibold text-slate-900"}`}>
-                            {option.textEn}
-                          </span>
-                        )}
-                        {!option.textTa && !option.textEn && (
-                          <span className="block leading-relaxed text-slate-400">Image option</span>
-                        )}
-                      </div>
-                    )}
+                    <BilingualQuestionText
+                      textTa={option.textTa}
+                      textEn={option.textEn}
+                      mode={languageViewMode}
+                      order="ta-first"
+                      className="mt-0.5 space-y-0.5"
+                      taClassName="block font-semibold leading-relaxed font-serif text-slate-900"
+                      enClassName={`block leading-snug text-xs ${
+                        languageViewMode === "BILINGUAL" && option.textTa
+                          ? "text-slate-500 font-normal"
+                          : "font-semibold text-slate-900"
+                      }`}
+                      fallback={
+                        <span className="mt-0.5 block leading-relaxed text-slate-400">
+                          Image option
+                        </span>
+                      }
+                    />
                   </div>
                   {option.imageUrl && (
                     <div className="mt-1.5 overflow-hidden rounded border border-slate-200 bg-white p-1">
-                      <img
+                      <QuestionDiagram
                         src={option.imageUrl}
                         alt={`Option ${displayLabel}`}
                         className="max-h-20 w-full object-contain"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = "none";
-                        }}
+                        hideOnError
                       />
                     </div>
                   )}
@@ -280,33 +247,25 @@ export function QuestionCard({
           <p className="text-3xs font-bold uppercase tracking-wide text-brand-blue">
             Worked Solution
           </p>
-          {languageViewMode === "TA" && question.solutionTa ? (
-            <p className="mt-0.5 line-clamp-3 text-xs leading-relaxed text-slate-800 font-serif font-medium">
-              {question.solutionTa}
-            </p>
-          ) : languageViewMode === "EN" && question.solutionEn ? (
-            <p className="mt-0.5 line-clamp-3 text-xs leading-relaxed text-slate-700">
-              {question.solutionEn}
-            </p>
-          ) : (
-            /* Bilingual: Tamil solution first, English solution second */
-            <div className="mt-0.5 space-y-1">
-              {question.solutionTa && (
-                <p className="line-clamp-3 text-xs leading-relaxed text-slate-800 font-serif font-medium">
-                  {question.solutionTa}
-                </p>
-              )}
-              {question.solutionEn && (
-                <p className={`line-clamp-2 text-xs leading-relaxed ${question.solutionTa ? "text-slate-600 border-t border-blue-100/70 pt-1" : "text-slate-700 font-medium"}`}>
-                  {question.solutionEn}
-                </p>
-              )}
-              {!question.solutionTa && !question.solutionEn && (
-                <p className="text-xs text-slate-500">Standard NTA NEET step-by-step solution available in preview.</p>
-              )}
-            </div>
-          )}
-          {question.solutionImageUrl && solutionDiagramVisible && (
+          <BilingualQuestionText
+            textTa={question.solutionTa}
+            textEn={question.solutionEn}
+            mode={languageViewMode}
+            order="ta-first"
+            className="mt-0.5 space-y-1"
+            taClassName="line-clamp-3 text-xs leading-relaxed text-slate-800 font-serif font-medium"
+            enClassName={`line-clamp-2 text-xs leading-relaxed ${
+              languageViewMode === "BILINGUAL" && question.solutionTa
+                ? "text-slate-600 border-t border-blue-100/70 pt-1"
+                : "text-slate-700 font-medium"
+            }`}
+            fallback={
+              <p className="mt-0.5 text-xs text-slate-500">
+                Standard NTA NEET step-by-step solution available in preview.
+              </p>
+            }
+          />
+          {question.solutionImageUrl && (
             <div className="mt-2 overflow-hidden rounded-lg border border-blue-100 bg-white p-1.5">
               <div className="mb-1 flex items-center justify-between text-3xs text-slate-400">
                 <span>Solution Diagram</span>
@@ -319,19 +278,11 @@ export function QuestionCard({
                   Full View ↗
                 </a>
               </div>
-              <img
+              <QuestionDiagram
                 src={question.solutionImageUrl}
                 alt="Solution diagram"
                 className="max-h-28 w-full object-contain"
-                onLoad={(e) => {
-                  const target = e.currentTarget;
-                  if (target.naturalWidth <= 1 && target.naturalHeight <= 1) {
-                    setSolutionDiagramVisible(false);
-                  }
-                }}
-                onError={() => {
-                  setSolutionDiagramVisible(false);
-                }}
+                hideOnError
               />
             </div>
           )}

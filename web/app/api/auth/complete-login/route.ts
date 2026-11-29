@@ -38,6 +38,16 @@ export async function POST(request: NextRequest) {
     const { returnUrl } = readAuthRedirectCookiesFromRequest(request);
     const destination = resolvePostAuthDestination(session, returnUrl);
 
+    if (session.roles.includes('ADMIN') || session.roles.includes('SUPERADMIN')) {
+      void getNestApiClient({ timeoutMs: 3_000 })
+        .request('/api/auth/login-audit', {
+          method: 'POST',
+          accessToken,
+          cache: 'no-store',
+        })
+        .catch(() => undefined);
+    }
+
     const response = NextResponse.json(
       { session, destination },
       { headers: { 'Cache-Control': 'no-store, private' } },

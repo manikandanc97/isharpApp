@@ -6,6 +6,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BilingualQuestionText } from "@/components/shared/questions/bilingual-question-text";
 import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
 import {
   Dialog,
@@ -15,7 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatDisplayQuestionId } from "@/lib/question-format";
+import {
+  formatDisplayQuestionId,
+  formatOptionDisplayLabel,
+} from "@/lib/question-format";
 import type { Question } from "./types";
 
 interface QuestionPreviewDialogProps {
@@ -127,29 +131,19 @@ export function QuestionPreviewDialog({
             <div className="text-3xs font-bold uppercase tracking-wider text-slate-400">
               Question Statement
             </div>
-            {langMode === "TA" && question.textTa ? (
-              <div className="text-sm font-bold leading-relaxed text-slate-900 font-serif">
-                {question.textTa}
-              </div>
-            ) : langMode === "EN" && question.textEn ? (
-              <div className="text-sm font-bold leading-relaxed text-slate-900">
-                {question.textEn}
-              </div>
-            ) : (
-              /* Bilingual: Tamil first (bold), English second */
-              <div className="space-y-2">
-                {question.textTa && (
-                  <div className="text-sm font-bold leading-relaxed text-slate-900 font-serif">
-                    {question.textTa}
-                  </div>
-                )}
-                {question.textEn && (
-                  <div className={`text-sm leading-relaxed ${question.textTa ? "text-slate-600 font-medium border-t border-slate-100 pt-2" : "text-slate-900 font-bold"}`}>
-                    {question.textEn}
-                  </div>
-                )}
-              </div>
-            )}
+            <BilingualQuestionText
+              textTa={question.textTa}
+              textEn={question.textEn}
+              mode={langMode}
+              order="ta-first"
+              className="space-y-2"
+              taClassName="text-sm font-bold leading-relaxed text-slate-900 font-serif"
+              enClassName={`text-sm leading-relaxed ${
+                langMode === "BILINGUAL" && question.textTa
+                  ? "text-slate-600 font-medium border-t border-slate-100 pt-2"
+                  : "text-slate-900 font-bold"
+              }`}
+            />
             {question.questionImageUrl && (
               <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                 <div className="mb-2 flex items-center justify-between text-3xs font-semibold text-slate-500">
@@ -188,14 +182,7 @@ export function QuestionPreviewDialog({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {question.options.map((option, idx) => {
-                  const legacy = ["A", "B", "C", "D"];
-                  const legacyIdx = option.label ? legacy.indexOf(option.label.toUpperCase()) : -1;
-                  const displayNum =
-                    legacyIdx !== -1
-                      ? String(legacyIdx + 1)
-                      : /^[0-9]+$/.test(option.label ?? "")
-                        ? String(option.label)
-                        : String(idx + 1);
+                  const displayNum = formatOptionDisplayLabel(option.label, idx);
                   return (
                     <div
                       key={option.label || idx}
@@ -215,23 +202,19 @@ export function QuestionPreviewDialog({
                         >
                           {displayNum}
                         </span>
-                        <div className="space-y-1 text-xs">
-                          {langMode === "TA" && option.textTa ? (
-                            <p className="font-semibold text-slate-900 font-serif">{option.textTa}</p>
-                          ) : langMode === "EN" && option.textEn ? (
-                            <p className="font-medium text-slate-900">{option.textEn}</p>
-                          ) : (
-                            /* Bilingual: Tamil first, then English */
-                            <>
-                              {option.textTa && (
-                                <p className="font-semibold text-slate-900 font-serif">{option.textTa}</p>
-                              )}
-                              {option.textEn && (
-                                <p className={`leading-snug ${option.textTa ? "text-slate-500 font-normal" : "font-semibold text-slate-900"}`}>{option.textEn}</p>
-                              )}
-                            </>
-                          )}
-                        </div>
+                        <BilingualQuestionText
+                          textTa={option.textTa}
+                          textEn={option.textEn}
+                          mode={langMode}
+                          order="ta-first"
+                          className="space-y-1 text-xs"
+                          taClassName="font-semibold text-slate-900 font-serif"
+                          enClassName={`leading-snug ${
+                            langMode === "BILINGUAL" && option.textTa
+                              ? "text-slate-500 font-normal"
+                              : "font-semibold text-slate-900"
+                          }`}
+                        />
                       </div>
 
                       {option.imageUrl && (
@@ -272,29 +255,19 @@ export function QuestionPreviewDialog({
               <Sparkles className="size-4" />
               <span>Step-by-Step Worked Solution</span>
             </div>
-            {langMode === "TA" && question.solutionTa ? (
-              <p className="text-xs leading-relaxed text-slate-800 font-serif whitespace-pre-line font-medium">
-                {question.solutionTa}
-              </p>
-            ) : langMode === "EN" && question.solutionEn ? (
-              <p className="text-xs leading-relaxed text-slate-800 font-sans whitespace-pre-line">
-                {question.solutionEn}
-              </p>
-            ) : (
-              /* Bilingual: Tamil solution first, English second */
-              <div className="space-y-2">
-                {question.solutionTa && (
-                  <p className="text-xs leading-relaxed text-slate-800 font-serif whitespace-pre-line font-medium">
-                    {question.solutionTa}
-                  </p>
-                )}
-                {question.solutionEn && (
-                  <p className={`text-xs leading-relaxed font-sans whitespace-pre-line ${question.solutionTa ? "text-slate-600 border-t border-blue-100 pt-2" : "text-slate-800"}`}>
-                    {question.solutionEn}
-                  </p>
-                )}
-              </div>
-            )}
+            <BilingualQuestionText
+              textTa={question.solutionTa}
+              textEn={question.solutionEn}
+              mode={langMode}
+              order="ta-first"
+              className="space-y-2"
+              taClassName="text-xs leading-relaxed text-slate-800 font-serif whitespace-pre-line font-medium"
+              enClassName={`text-xs leading-relaxed font-sans whitespace-pre-line ${
+                langMode === "BILINGUAL" && question.solutionTa
+                  ? "text-slate-600 border-t border-blue-100 pt-2"
+                  : "text-slate-800"
+              }`}
+            />
             {question.solutionImageUrl && (
               <div className="mt-3 flex justify-center rounded-xl border border-blue-100 bg-white p-4">
                 <QuestionDiagram

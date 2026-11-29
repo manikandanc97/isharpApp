@@ -1,3 +1,4 @@
+import { downloadBlob } from "./download";
 import { QUESTION_HEADERS } from "./question-import";
 import type { Question } from "@/components/question-bank/types";
 
@@ -80,12 +81,5 @@ export async function exportQuestionsToExcel(
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, fileName);
 }

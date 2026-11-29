@@ -1,117 +1,12 @@
 "use client";
 
-import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, type LucideIcon } from "lucide-react";
 import type { Membership } from "./admin-types";
 import { Stack } from "@/components/layout/layout-primitives";
+import { initials, formatDate, titleCase } from "@/lib/format";
+import { TablePagination } from "@/components/shared/data-display/table-pagination";
 
-export function initials(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join("")
-      .toUpperCase() || "U"
-  );
-}
-
-export function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
-}
-
-export function titleCase(value: string): string {
-  return value.charAt(0) + value.slice(1).toLowerCase();
-}
-
-export function TablePagination({
-  page,
-  pageSize,
-  totalItems,
-  onPageChange,
-}: {
-  page: number;
-  pageSize: number;
-  totalItems: number;
-  onPageChange: (page: number) => void;
-}) {
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  if (totalItems <= 0) return null;
-
-  const firstItem = Math.min((page - 1) * pageSize + 1, totalItems);
-  const lastItem = Math.min(page * pageSize, totalItems);
-  const pageNumbers = Array.from(
-    { length: Math.min(5, totalPages) },
-    (_, index) => {
-      if (totalPages <= 5) return index + 1;
-      const start = Math.min(Math.max(page - 2, 1), totalPages - 4);
-      return start + index;
-    },
-  );
-
-  return (
-    <nav
-      className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-      aria-label="Table pagination"
-    >
-      <p className="text-xs font-medium text-slate-500">
-        Showing <span className="font-semibold text-slate-800">{firstItem}</span>–
-        <span className="font-semibold text-slate-800">{lastItem}</span> of{" "}
-        <span className="font-semibold text-slate-800">{totalItems}</span>
-      </p>
-      {totalPages > 1 && (
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => onPageChange(page - 1)}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Previous page"
-          >
-            <ChevronLeft className="size-3.5" />
-            <span className="hidden sm:inline">Previous</span>
-          </button>
-          {pageNumbers.map((pageNumber) => (
-            <button
-              key={pageNumber}
-              type="button"
-              onClick={() => onPageChange(pageNumber)}
-              className={`grid size-8 place-items-center rounded-full border text-xs font-medium transition ${
-                pageNumber === page
-                  ? "border-brand-blue bg-brand-blue text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-brand-blue"
-              }`}
-              aria-label={`Go to page ${pageNumber}`}
-              aria-current={pageNumber === page ? "page" : undefined}
-            >
-              {pageNumber}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => onPageChange(page + 1)}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Next page"
-          >
-            <span className="hidden sm:inline">Next</span>
-            <ChevronRight className="size-3.5" />
-          </button>
-        </div>
-      )}
-    </nav>
-  );
-}
+export { initials, formatDate, titleCase, TablePagination };
 
 export function LightLuxuryPanel({
   title,
@@ -193,38 +88,6 @@ export function QuickControlButton({
   );
 }
 
-export function LightSearchBox({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-}) {
-  return (
-    <div className="relative block w-full max-w-md">
-      <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-      <input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-9 pr-8 text-xs text-slate-900 outline-none transition placeholder-slate-400 focus:border-brand-blue focus:bg-white focus:ring-2 focus:ring-blue-100 sm:text-sm"
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          aria-label="Clear search"
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 transition focus:outline-none"
-        >
-          <X className="size-3.5" />
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function LightField({
   label,
   value,
@@ -289,13 +152,5 @@ export function LightStatusBadge({
       />
       {titleCase(status)}
     </span>
-  );
-}
-
-export function LightEmpty({ text }: { text: string }) {
-  return (
-    <div className="py-10 text-center text-xs font-medium text-slate-400">
-      {text}
-    </div>
   );
 }

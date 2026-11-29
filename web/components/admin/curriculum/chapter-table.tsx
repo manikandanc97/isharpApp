@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { BookOpen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TablePagination } from "@/components/admin/admin-helpers";
@@ -11,9 +12,14 @@ import type {
 } from "./curriculum-types";
 import { ChapterDialog } from "./chapter-dialog";
 import { ChapterDeleteDialog } from "./chapter-delete-dialog";
-import { TopicManagementDialog } from "./topic-management-dialog";
 import { ChapterTableHeader } from "./chapter-table-header";
 import { ChapterTableRow } from "./chapter-table-row";
+
+const TopicManagementDialog = dynamic(
+  () =>
+    import("./topic-management-dialog").then((m) => m.TopicManagementDialog),
+  { ssr: false },
+);
 
 interface ChapterTableProps {
   subject: CurriculumSubject | null;

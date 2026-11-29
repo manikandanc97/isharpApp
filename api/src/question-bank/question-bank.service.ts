@@ -5,6 +5,13 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuditLogService } from '../audit-logs/audit-log.service.js';
+import {
+  AUDIT_ACTIONS,
+  AUDIT_MODULES,
+  type AuditActor,
+  type AuditRequestContext,
+} from '../audit-logs/audit-log.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   createMockTestRecord,
@@ -53,6 +60,7 @@ export class QuestionBankService {
     private readonly config: ConfigService,
     @Optional() duplicateService?: QuestionDuplicateDetectionService,
     @Optional() importService?: QuestionImportService,
+    @Optional() private readonly auditLogService?: AuditLogService,
   ) {
     this.duplicateService =
       duplicateService ?? new QuestionDuplicateDetectionService();
@@ -162,7 +170,11 @@ export class QuestionBankService {
     return this.importService.importPreflight(body);
   }
 
-  async deleteQuestion(id: string) {
+  async deleteQuestion(
+    id: string,
+    actor?: AuditActor,
+    context?: AuditRequestContext,
+  ) {
     const question = await this.prisma.question.findUnique({
       where: { id },
       select: {
@@ -224,6 +236,26 @@ export class QuestionBankService {
         }
 
         await tx.question.delete({ where: { id } });
+
+        if (this.auditLogService && actor) {
+          await this.auditLogService.record(
+            {
+              actor,
+              action: AUDIT_ACTIONS.DELETE,
+              module: AUDIT_MODULES.QUESTION_BANK,
+              targetEntityType: 'Question',
+              targetEntityId: id,
+              targetEntityName: question.externalId || id,
+              details: `Deleted question ${question.externalId || id}.`,
+              metadata: {
+                removedFromMockTests: question._count.mockTests,
+                removedFromAssessmentTests: question._count.assessmentQuestions,
+              },
+              context,
+            },
+            tx,
+          );
+        }
 
         return {
           id,

@@ -6,10 +6,9 @@ import type {
   ChapterFormData,
   CurriculumChapter,
   CurriculumSubject,
-  CurriculumTopic,
   SubjectFormData,
-  TopicFormData,
 } from "./curriculum-types";
+import { useCurriculumTopics } from "./use-curriculum-topics";
 import {
   buildInitialChaptersMap,
   buildInitialSubjects,
@@ -22,26 +21,29 @@ import { generateDefaultTopicsForChapter } from "./topic-catalog";
 
 export function useCurriculum(course: Course) {
   const storageKey = `isharp_curriculum_v2_${course.id}`;
+  const [initialCache] = useState<CurriculumStoragePayload | null>(() =>
+    loadCachedCurriculum(storageKey),
+  );
 
   const [subjects, setSubjects] = useState<CurriculumSubject[]>(() => {
-    const parsed = loadCachedCurriculum(storageKey);
-    if (parsed?.subjects?.length) return parsed.subjects;
+    if (initialCache?.subjects?.length) return initialCache.subjects;
     return buildInitialSubjects(course);
   });
 
   const [chaptersBySubject, setChaptersBySubject] = useState<
     Record<string, CurriculumChapter[]>
   >(() => {
-    const parsed = loadCachedCurriculum(storageKey);
-    if (parsed?.chapters && Object.keys(parsed.chapters).length > 0) {
-      return parsed.chapters;
+    if (
+      initialCache?.chapters &&
+      Object.keys(initialCache.chapters).length > 0
+    ) {
+      return initialCache.chapters;
     }
     return buildInitialChaptersMap(course);
   });
 
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(() => {
-    const parsed = loadCachedCurriculum(storageKey);
-    if (parsed?.selectedSubjectId) return parsed.selectedSubjectId;
+    if (initialCache?.selectedSubjectId) return initialCache.selectedSubjectId;
     return course.courseSubjects[0]?.subject.id || "";
   });
 
@@ -268,103 +270,8 @@ export function useCurriculum(course: Course) {
     [selectedSubject],
   );
 
-  const addTopic = useCallback(
-    (chapterId: string, data: TopicFormData) => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => ({
-        ...prev,
-        [subjectId]: (prev[subjectId] || []).map((ch) => {
-          if (ch.id !== chapterId) return ch;
-          const newTopic: CurriculumTopic = {
-            id: `topic-${Date.now().toString(36)}`,
-            title: data.title.trim(),
-            position: data.position || ch.topics.length + 1,
-            isCovered: data.isCovered ?? true,
-          };
-          return { ...ch, topics: [...ch.topics, newTopic] };
-        }),
-      }));
-    },
-    [selectedSubject],
-  );
-
-  const editTopic = useCallback(
-    (chapterId: string, topicId: string, data: Partial<TopicFormData>) => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => ({
-        ...prev,
-        [subjectId]: (prev[subjectId] || []).map((ch) =>
-          ch.id !== chapterId
-            ? ch
-            : {
-                ...ch,
-                topics: ch.topics.map((t) =>
-                  t.id !== topicId
-                    ? t
-                    : {
-                        ...t,
-                        title:
-                          data.title !== undefined
-                            ? data.title.trim()
-                            : t.title,
-                        position:
-                          data.position !== undefined
-                            ? data.position
-                            : t.position,
-                        isCovered:
-                          data.isCovered !== undefined
-                            ? data.isCovered
-                            : t.isCovered,
-                      },
-                ),
-              },
-        ),
-      }));
-    },
-    [selectedSubject],
-  );
-
-  const deleteTopic = useCallback(
-    (chapterId: string, topicId: string) => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => ({
-        ...prev,
-        [subjectId]: (prev[subjectId] || []).map((ch) =>
-          ch.id !== chapterId
-            ? ch
-            : {
-                ...ch,
-                topics: ch.topics
-                  .filter((t) => t.id !== topicId)
-                  .map((t, idx) => ({ ...t, position: idx + 1 })),
-              },
-        ),
-      }));
-    },
-    [selectedSubject],
-  );
-
-  const reorderTopic = useCallback(
-    (chapterId: string, topicId: string, direction: "up" | "down") => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => ({
-        ...prev,
-        [subjectId]: (prev[subjectId] || []).map((ch) =>
-          ch.id !== chapterId
-            ? ch
-            : {
-                ...ch,
-                topics: reorderItemsWithPosition(ch.topics, topicId, direction),
-              },
-        ),
-      }));
-    },
-    [selectedSubject],
-  );
+  const { addTopic, editTopic, deleteTopic, reorderTopic } =
+    useCurriculumTopics(selectedSubject, setChaptersBySubject);
 
   const totalChaptersAcrossAllSubjects = useMemo(
     () =>

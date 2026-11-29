@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Eye, Loader2, Search, X } from "lucide-react";
+import { Check, Eye, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import {
   Select,
   SelectContent,
@@ -84,31 +84,17 @@ export function TestQuestionsBankPicker({
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="relative min-w-36 flex-1">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
-          <Input
-            value={bankQuery}
-            onChange={(e) => {
-              setBankQuery(e.target.value);
-              setBankPage(1);
-            }}
-            placeholder="Search bank..."
-            className="h-7 bg-white pl-7 pr-7 text-[11px]"
-          />
-          {bankQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setBankQuery("");
-                setBankPage(1);
-              }}
-              aria-label="Clear question search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={bankQuery}
+          onChange={(val) => {
+            setBankQuery(val);
+            setBankPage(1);
+          }}
+          placeholder="Search bank..."
+          ariaLabel="Search question bank"
+          className="relative min-w-36 flex-1"
+          inputClassName="h-7 w-full rounded-md border border-slate-200 bg-white pl-7 pr-7 text-[11px] outline-none focus:border-brand-blue"
+        />
 
         <Select
           value={bankSubject}

@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  LoaderCircle,
-  Save,
-} from "lucide-react";
+import { LoaderCircle, Save } from "lucide-react";
+import { api } from "@/components/admin/admin-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,25 +69,22 @@ export function SettingsSection({ onNotice, onError }: SettingsSectionProps) {
   );
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/admin/settings", { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load system settings");
-        const data = await res.json();
-        if (active) {
-          const nextForm: SettingsFormState = { ...DEFAULT_SETTINGS, ...data };
-          setForm(nextForm);
-          setSavedForm(nextForm);
-        }
+    const controller = new AbortController();
+    api<Partial<SettingsFormState>>("settings", { signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const nextForm: SettingsFormState = { ...DEFAULT_SETTINGS, ...data };
+        setForm(nextForm);
+        setSavedForm(nextForm);
       })
       .catch(() => {
-        if (active) onError("Failed to load system settings");
+        if (!controller.signal.aborted) onError("Failed to load system settings");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [onError]);
 
@@ -98,13 +93,13 @@ export function SettingsSection({ onNotice, onError }: SettingsSectionProps) {
     if (!isDirty || saving) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) throw new Error("Failed to save settings");
-      const updated = await res.json().catch(() => null);
+      const updated = await api<Partial<SettingsFormState> | undefined>(
+        "settings",
+        {
+          method: "PATCH",
+          body: JSON.stringify(form),
+        },
+      );
       const nextSaved: SettingsFormState = updated
         ? { ...DEFAULT_SETTINGS, ...updated }
         : form;

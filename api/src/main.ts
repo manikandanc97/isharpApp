@@ -10,6 +10,11 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
+  const httpAdapter = app.getHttpAdapter();
+  const instance = httpAdapter.getInstance() as { set?: (key: string, val: unknown) => void };
+  if (typeof instance?.set === 'function') {
+    instance.set('trust proxy', 1);
+  }
   app.use(json({ limit: '5mb' }));
   app.use(urlencoded({ extended: true, limit: '5mb' }));
   app.useGlobalFilters(new AllExceptionsFilter());

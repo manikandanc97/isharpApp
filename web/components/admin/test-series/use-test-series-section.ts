@@ -8,6 +8,7 @@ import type {
   ExamPatternConfigResponse,
   TestSeriesCategory,
 } from "./types";
+import { useTestSeriesActions } from "./use-test-series-actions";
 
 interface UseTestSeriesSectionOptions {
   onNotice: (msg: string) => void;
@@ -248,98 +249,19 @@ export function useTestSeriesSection({
     guardUnsaved(() => setActiveTab(tab));
   };
 
-  const handleAddCategory = async (name: string) => {
-    const data = await api<{ id?: string; name: string }>(
-      "test-series/categories",
-      {
-        method: "POST",
-        body: JSON.stringify({ name }),
-      },
-    );
-    onNotice(`Category "${data.name}" added`);
-    await loadBootstrap();
-    if (data.id) {
-      setSelectedCategoryId(data.id);
-      setSelectedTestId(null);
-      setEditorMode("empty");
-      syncUrlParams(data.id, null);
-    }
-  };
-
-  const handleRenameCategory = async (id: string, name: string) => {
-    await api("test-series/categories", {
-      method: "PATCH",
-      body: JSON.stringify({ id, name }),
-    });
-    onNotice(`Category renamed to "${name}"`);
-    await loadBootstrap();
-  };
-
-  const handleDeleteCategory = async (
-    id: string,
-    moveToCategoryId?: string,
-  ) => {
-    const query = moveToCategoryId
-      ? `&moveToCategoryId=${encodeURIComponent(moveToCategoryId)}`
-      : "";
-    await api(
-      `test-series/categories?id=${encodeURIComponent(id)}${query}`,
-      { method: "DELETE" },
-    );
-    onNotice("Category deleted");
-    if (selectedCategoryId === id) {
-      const nextCat =
-        moveToCategoryId ?? categories.find((c) => c.id !== id)?.id ?? null;
-      setSelectedCategoryId(nextCat);
-      setSelectedTestId(null);
-      setEditorMode("empty");
-      syncUrlParams(nextCat, null);
-    }
-    await loadBootstrap();
-  };
-
-  const handleRenameTest = async (test: CategoryTestItem, newTitle: string) => {
-    await api(`test-series/tests/${encodeURIComponent(test.id)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ title: newTitle }),
-    });
-    onNotice(`Test renamed to "${newTitle}"`);
-    await loadTests();
-  };
-
-  const handleToggleActive = async (test: CategoryTestItem) => {
-    try {
-      await api(`test-series/tests/${encodeURIComponent(test.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ isActive: !test.isActive }),
-      });
-      onNotice(
-        test.isActive
-          ? `"${test.title}" deactivated`
-          : `"${test.title}" activated`,
-      );
-      await loadTests();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to update status");
-    }
-  };
-
-  const handleDeleteTest = async (test: CategoryTestItem) => {
-    try {
-      await api(`test-series/tests/${encodeURIComponent(test.id)}`, {
-        method: "DELETE",
-      });
-      onNotice(`"${test.title}" deleted`);
-      if (selectedTestId === test.id) {
-        setSelectedTestId(null);
-        setEditorMode("empty");
-        syncUrlParams(selectedCategoryId, null);
-      }
-      await Promise.all([loadBootstrap(), loadTests()]);
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to delete test");
-    }
-  };
+  const actions = useTestSeriesActions({
+    categories,
+    selectedCategoryId,
+    selectedTestId,
+    setSelectedCategoryId,
+    setSelectedTestId,
+    setEditorMode,
+    syncUrlParams,
+    loadBootstrap,
+    loadTests,
+    onNotice,
+    onError,
+  });
 
   const selectedCategory = useMemo(
     () => categories.find((c) => c.id === selectedCategoryId) ?? null,
@@ -394,11 +316,6 @@ export function useTestSeriesSection({
     handleSelectTest,
     handleCreateTestClick,
     handleTabSwitch,
-    handleAddCategory,
-    handleRenameCategory,
-    handleDeleteCategory,
-    handleRenameTest,
-    handleToggleActive,
-    handleDeleteTest,
+    ...actions,
   };
 }

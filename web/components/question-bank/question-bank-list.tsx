@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, Download, Trash2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { Stack } from "@/components/layout/layout-primitives";
 import { QuestionCardsSkeletonGrid } from "@/components/skeletons/admin/question-card-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +16,8 @@ import { QuestionBankFilterBar } from "./list/question-bank-filter-bar";
 import { QuestionBankBulkToolbar } from "./list/question-bank-bulk-toolbar";
 import { QuestionBankPagination } from "./list/question-bank-pagination";
 import { QuestionBankEmptyState } from "./list/question-bank-empty-state";
+import { QuestionDuplicateBanner } from "./list/question-duplicate-banner";
+import { useQuestionListSelection } from "./list/use-question-list-selection";
 
 const QuestionPreviewDialog = dynamic(
   () =>
@@ -74,7 +76,6 @@ export function QuestionBankList({
   onOpenImport,
   onClearFilters,
 }: QuestionBankListProps) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Question[] | null>(null);
   const [deleteBusy, setDeleteBusy] = useState<boolean>(false);
@@ -140,43 +141,21 @@ export function QuestionBankList({
     [displayedQuestions, startIndex, endIndex],
   );
 
+  const {
+    selectedIds,
+    isPageAllSelected,
+    isAllSelected,
+    toggleSelectOne,
+    toggleSelectPage,
+    toggleSelectAll,
+    removeSelectedIds,
+    clearSelection,
+  } = useQuestionListSelection(displayedQuestions, paginatedQuestions);
+
   const handlePageChange = (newPage: number) => {
     const valid = Math.min(Math.max(1, newPage), totalPages);
     setPage(valid);
     containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const toggleSelectOne = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  const isPageAllSelected =
-    paginatedQuestions.length > 0 &&
-    paginatedQuestions.every((q) => selectedIds.includes(q.id));
-
-  const isAllSelected =
-    displayedQuestions.length > 0 &&
-    displayedQuestions.every((q) => selectedIds.includes(q.id));
-
-  const toggleSelectPage = () => {
-    if (isPageAllSelected) {
-      const pageIds = new Set(paginatedQuestions.map((q) => q.id));
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
-    } else {
-      setSelectedIds(
-        Array.from(
-          new Set([...selectedIds, ...paginatedQuestions.map((q) => q.id)]),
-        ),
-      );
-    }
-  };
-
-  const toggleSelectAll = () => {
-    setSelectedIds(
-      isAllSelected ? [] : displayedQuestions.map((q) => q.id),
-    );
   };
 
   const handleExportSelected = async () => {
@@ -201,7 +180,7 @@ export function QuestionBankList({
         }
       }
       const deletedIds = new Set(deleteTarget.map((q) => q.id));
-      setSelectedIds((prev) => prev.filter((id) => !deletedIds.has(id)));
+      removeSelectedIds(deletedIds);
       setDeleteTarget(null);
     } finally {
       setDeleteBusy(false);
@@ -278,52 +257,19 @@ export function QuestionBankList({
         </div>
       </div>
 
-      {redundantDuplicateIds.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 shrink-0 text-amber-600" />
-            <span className="font-semibold text-amber-900">
-              {redundantDuplicateIds.size} duplicate question{" "}
-              {redundantDuplicateIds.size > 1 ? "copies" : "copy"} detected
-            </span>
-            <span className="hidden text-amber-700 sm:inline">
-              (matching content, diagrams, and options in{" "}
-              {subjectFilter.toLowerCase()}).
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowDuplicatesOnly(!showDuplicatesOnly)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                showDuplicatesOnly
-                  ? "border-amber-400 bg-amber-200/80 font-bold text-amber-900 shadow-2xs"
-                  : "border-amber-300 bg-white text-amber-800 hover:bg-amber-100/50"
-              }`}
-            >
-              {showDuplicatesOnly
-                ? "Show All Questions"
-                : `Filter Duplicates (${duplicateIds.size})`}
-            </button>
-            {onDelete && (
-              <button
-                type="button"
-                onClick={() =>
-                  setDeleteTarget(
-                    libraryQuestions.filter((q) =>
-                      redundantDuplicateIds.has(q.id),
-                    ),
-                  )
-                }
-                className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs transition hover:bg-rose-700"
-              >
-                <Trash2 className="size-3" />
-                <span>Clean {redundantDuplicateIds.size} Duplicates</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <QuestionDuplicateBanner
+        subjectFilter={subjectFilter}
+        duplicateCount={duplicateIds.size}
+        redundantCount={redundantDuplicateIds.size}
+        showDuplicatesOnly={showDuplicatesOnly}
+        canDelete={Boolean(onDelete)}
+        onToggleDuplicatesOnly={() => setShowDuplicatesOnly((prev) => !prev)}
+        onCleanDuplicates={() =>
+          setDeleteTarget(
+            libraryQuestions.filter((q) => redundantDuplicateIds.has(q.id)),
+          )
+        }
+      />
 
       <QuestionBankFilterBar
         subjectFilter={subjectFilter}
@@ -356,7 +302,7 @@ export function QuestionBankList({
               libraryQuestions.filter((q) => selectedIds.includes(q.id)),
             )
           }
-          onClearSelection={() => setSelectedIds([])}
+          onClearSelection={clearSelection}
           onPageSizeChange={setPageSize}
           onLayoutModeChange={setLayoutMode}
         />

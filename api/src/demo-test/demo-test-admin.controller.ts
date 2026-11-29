@@ -11,6 +11,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth-user.js';
+import {
+  resolveClientIp,
+  resolveRequestId,
+} from '../audit-logs/audit-log.sanitizer.js';
+import { AuditLogService } from '../audit-logs/audit-log.service.js';
+import { AUDIT_ACTIONS, AUDIT_MODULES } from '../audit-logs/audit-log.types.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -24,7 +30,15 @@ export class DemoTestAdminController {
   constructor(
     private readonly configuration: DemoTestConfigurationService,
     private readonly demoLeads: DemoLeadsService,
+    private readonly auditLogService: AuditLogService,
   ) {}
+
+  private context(req: AuthenticatedRequest) {
+    return {
+      ipAddress: resolveClientIp(req),
+      requestId: resolveRequestId(req),
+    };
+  }
 
   @Get()
   getSettings() {
@@ -32,11 +46,22 @@ export class DemoTestAdminController {
   }
 
   @Patch()
-  updateSettings(
+  async updateSettings(
     @Req() req: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
-    return this.configuration.update(body, req.user.profileId);
+    const updated = await this.configuration.update(body, req.user.profileId);
+    await this.auditLogService.record({
+      actor: req.user,
+      action: AUDIT_ACTIONS.CONFIGURATION_CHANGE,
+      module: AUDIT_MODULES.DEMO_TEST,
+      targetEntityType: 'DemoTestConfiguration',
+      targetEntityId: 'default',
+      targetEntityName: 'Demo Test Settings',
+      details: 'Updated demo test configuration.',
+      context: this.context(req),
+    });
+    return updated;
   }
 
   @Get('leads/stats')
@@ -73,19 +98,46 @@ export class DemoTestAdminController {
   }
 
   @Patch('leads/:id')
-  updateLeadFollowUp(
+  async updateLeadFollowUp(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Req() req: AuthenticatedRequest,
     @Body() body: UpdateDemoLeadInput,
   ) {
-    return this.demoLeads.updateLeadFollowUp(id, body, req.user.profileId);
+    const updated = await this.demoLeads.updateLeadFollowUp(
+      id,
+      body,
+      req.user.profileId,
+    );
+    await this.auditLogService.record({
+      actor: req.user,
+      action: AUDIT_ACTIONS.UPDATE,
+      module: AUDIT_MODULES.DEMO_TEST,
+      targetEntityType: 'DemoLead',
+      targetEntityId: id,
+      details: `Updated demo lead follow-up status${body?.followUpStatus ? ` to ${body.followUpStatus}` : ''}.`,
+      newValues: body?.followUpStatus
+        ? { followUpStatus: body.followUpStatus }
+        : null,
+      context: this.context(req),
+    });
+    return updated;
   }
 
   @Delete('leads/:id')
-  deleteLead(
+  async deleteLead(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.demoLeads.deleteLead(id, req.user.profileId);
+    const res = await this.demoLeads.deleteLead(id, req.user.profileId);
+    await this.auditLogService.record({
+      actor: req.user,
+      action: AUDIT_ACTIONS.DELETE,
+      module: AUDIT_MODULES.DEMO_TEST,
+      targetEntityType: 'DemoLead',
+      targetEntityId: id,
+      details: `Deleted demo lead ${id}.`,
+      context: this.context(req),
+    });
+    return res;
   }
 }
