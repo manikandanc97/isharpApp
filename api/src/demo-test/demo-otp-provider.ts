@@ -66,8 +66,12 @@ export function resolveDemoOtpRuntimeConfig(): DemoOtpRuntimeConfig {
     24 * 60 * 60,
   );
 
-  // Security requirement: disable mock OTP provider in production, staging, and public preview deployments.
-  const isMockMode = !isDeployedEnvironment && rawProvider === 'mock';
+  // Security requirement: disable mock OTP provider in production, staging, and public preview deployments
+  // unless explicitly opted in via DEMO_ALLOW_MOCK_IN_DEPLOYED=true (e.g., temporary client demo).
+  const allowMockInDeployed =
+    process.env.DEMO_ALLOW_MOCK_IN_DEPLOYED?.trim().toLowerCase() === 'true';
+  const isMockMode =
+    rawProvider === 'mock' && (!isDeployedEnvironment || allowMockInDeployed);
   const isAvailable = isMockMode; // Future real SMS providers (e.g. 'msg91', 'twilio') will be enabled here.
 
   return {
@@ -91,7 +95,7 @@ export class MockDemoOtpProvider implements DemoOtpDeliveryProvider {
 
   async sendOtp(params: DemoOtpSendParams): Promise<void> {
     const config = resolveDemoOtpRuntimeConfig();
-    if (config.isProduction || !config.isMockMode) {
+    if (!config.isMockMode) {
       throw new ServiceUnavailableException(
         'Mock OTP provider is disabled in production environments.',
       );

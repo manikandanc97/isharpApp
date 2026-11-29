@@ -54,6 +54,17 @@ describe('DemoOtpService', () => {
     ).rejects.toThrow(ServiceUnavailableException);
   });
 
+  it('allows mock OTP in deployed environments only when DEMO_ALLOW_MOCK_IN_DEPLOYED=true', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.RENDER = 'true';
+    process.env.DEMO_OTP_PROVIDER = 'mock';
+    process.env.DEMO_ALLOW_MOCK_IN_DEPLOYED = 'true';
+    const service = new DemoOtpService({} as PrismaService, new MockDemoOtpProvider());
+
+    expect(service.getPublicOtpStatus().isAvailable).toBe(true);
+    expect(service.getPublicOtpStatus().isMockMode).toBe(true);
+  });
+
   it('creates an OTP challenge without exposing the OTP value and enforces resend cooldown', async () => {
     const now = new Date();
     let storedChallenge: Record<string, unknown> | null = null;
