@@ -4,6 +4,16 @@ import { updateSupabaseSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
+
+  if (
+    url.pathname === "/" &&
+    (url.searchParams.has("code") ||
+      (url.searchParams.has("error") && url.searchParams.has("error_description")))
+  ) {
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+
   const legacySection = url.searchParams.get("section");
 
   if (
