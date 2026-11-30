@@ -71,7 +71,6 @@ export function StudentDashboard() {
             counts={{
               dpp: dashboard.portalData.summary.activeQuestions,
               mocks: dashboard.portalData.summary.publishedMocks,
-              subjects: dashboard.portalData.summary.activeSubjects,
             }}
           />
           <StudentPortalContent

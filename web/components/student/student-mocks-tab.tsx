@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/shared/inputs/search-input";
 import { formatDate } from "./student-helpers";
-import type { StudentPortalData } from "./student-types";
+import type { StudentPortalData, TabId } from "./student-types";
 
 const MockInstructionsDialog = dynamic(
   () =>
@@ -28,30 +28,99 @@ const MockInstructionsDialog = dynamic(
   { ssr: false },
 );
 
-interface StudentMocksTabProps {
-  data: StudentPortalData;
+type TestCategoryBucket =
+  | "ALL"
+  | "CHAPTERWISE"
+  | "CUMULATIVE"
+  | "COMMON"
+  | "PYQ";
+
+function matchesCategoryBucket(
+  mock: StudentPortalData["mockTests"][number],
+  bucket: Exclude<TestCategoryBucket, "ALL">,
+): boolean {
+  const haystack = `${mock.categoryName ?? ""} ${mock.seriesTitle ?? ""} ${mock.title} ${mock.code}`.toLowerCase();
+  const testType = mock.testType ?? "";
+
+  if (bucket === "PYQ") {
+    return haystack.includes("pyq") || haystack.includes("previous year");
+  }
+  if (bucket === "CHAPTERWISE") {
+    return (
+      testType === "CHAPTER_WISE" ||
+      testType === "SUBJECT_WISE" ||
+      haystack.includes("chapterwise") ||
+      haystack.includes("chapter-wise") ||
+      haystack.includes("chapter wise")
+    );
+  }
+  if (bucket === "CUMULATIVE") {
+    return (
+      testType === "UNIT_TEST" ||
+      testType === "PART_TEST" ||
+      testType === "REVISION_TEST" ||
+      haystack.includes("cumulative") ||
+      haystack.includes("unit test") ||
+      haystack.includes("part test") ||
+      haystack.includes("revision")
+    );
+  }
+  // COMMON: Full Syllabus / Grand Test / Common Test (excluding PYQ, Chapterwise, Cumulative)
+  if (
+    matchesCategoryBucket(mock, "PYQ") ||
+    matchesCategoryBucket(mock, "CHAPTERWISE") ||
+    matchesCategoryBucket(mock, "CUMULATIVE")
+  ) {
+    return false;
+  }
+  return (
+    testType === "FULL_SYLLABUS" ||
+    testType === "GRAND_TEST" ||
+    testType === "CUSTOM_TEST" ||
+    haystack.includes("common") ||
+    haystack.includes("full syllabus") ||
+    haystack.includes("grand") ||
+    haystack.includes("mock")
+  );
 }
 
-export function StudentMocksTab({ data }: StudentMocksTabProps) {
+interface StudentMocksTabProps {
+  data: StudentPortalData;
+  onTabChange?: (tab: TabId) => void;
+}
+
+export function StudentMocksTab({ data, onTabChange }: StudentMocksTabProps) {
   const router = useRouter();
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] =
+    useState<TestCategoryBucket>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMock, setSelectedMock] = useState<
     StudentPortalData["mockTests"][number] | null
   >(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const categories = useMemo(() => {
-    const names = new Set<string>();
-    for (const m of data.mockTests) {
-      if (m.categoryName) names.add(m.categoryName);
-    }
-    return Array.from(names);
-  }, [data.mockTests]);
+  const categoryCounts = useMemo(
+    () => ({
+      ALL: data.mockTests.length,
+      CHAPTERWISE: data.mockTests.filter((m) =>
+        matchesCategoryBucket(m, "CHAPTERWISE"),
+      ).length,
+      CUMULATIVE: data.mockTests.filter((m) =>
+        matchesCategoryBucket(m, "CUMULATIVE"),
+      ).length,
+      COMMON: data.mockTests.filter((m) => matchesCategoryBucket(m, "COMMON"))
+        .length,
+      PYQ: data.mockTests.filter((m) => matchesCategoryBucket(m, "PYQ")).length,
+    }),
+    [data.mockTests],
+  );
 
   const filteredMocks = useMemo(() => {
     return data.mockTests.filter((m) => {
-      if (selectedCategory !== "ALL" && m.categoryName !== selectedCategory) {
+      if (
+        selectedCategory !== "ALL" &&
+        !matchesCategoryBucket(m, selectedCategory)
+      ) {
         return false;
       }
       if (!searchQuery.trim()) return true;
@@ -89,40 +158,49 @@ export function StudentMocksTab({ data }: StudentMocksTabProps) {
         </div>
 
         {/* Category Pills */}
-        {categories.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("ALL")}
+            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              selectedCategory === "ALL"
+                ? "bg-brand-blue text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+            }`}
+          >
+            All Tests ({categoryCounts.ALL})
+          </button>
+          {onTabChange && (
             <button
               type="button"
-              onClick={() => setSelectedCategory("ALL")}
+              onClick={() => onTabChange("dpp")}
+              className="cursor-pointer rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-brand-blue"
+            >
+              DPP
+            </button>
+          )}
+          {(
+            [
+              { id: "CHAPTERWISE", label: "Chapterwise Test" },
+              { id: "CUMULATIVE", label: "Cumulative Test" },
+              { id: "COMMON", label: "Common Test" },
+              { id: "PYQ", label: "PYQ" },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.id)}
               className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                selectedCategory === "ALL"
+                selectedCategory === cat.id
                   ? "bg-brand-blue text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
               }`}
             >
-              All Categories ({data.mockTests.length})
+              {cat.label} ({categoryCounts[cat.id]})
             </button>
-            {categories.map((cat) => {
-              const count = data.mockTests.filter(
-                (m) => m.categoryName === cat,
-              ).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    selectedCategory === cat
-                      ? "bg-brand-blue text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                  }`}
-                >
-                  {cat} ({count})
-                </button>
-              );
-            })}
-          </div>
-        )}
+          ))}
+        </div>
 
         {/* Search Input */}
         <SearchInput

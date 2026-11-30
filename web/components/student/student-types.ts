@@ -1,6 +1,6 @@
 import type { AuthenticatedSession } from "@/lib/auth-session";
 
-export type TabId = "overview" | "dpp" | "mocks" | "subjects" | "analytics";
+export type TabId = "overview" | "dpp" | "mocks" | "analytics";
 export type LanguageMode = "bilingual" | "en" | "ta";
 
 export type StudentPortalData = {

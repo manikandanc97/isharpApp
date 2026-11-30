@@ -25,14 +25,6 @@ export function StudentSyllabusSection({
               <p className="text-xs text-slate-500">Active subjects & chapter blueprints</p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onTabChange("subjects")}
-            className="rounded-full text-xs font-semibold text-brand-blue hover:bg-indigo-50 cursor-pointer"
-          >
-            Browse all
-          </Button>
         </div>
 
         {courses.length ? (

@@ -44,7 +44,21 @@ export function MockInstructionsDialog({
 
   if (!mock) return null;
 
+  const isExpired = mock.availabilityStatus === "EXPIRED" && !mock.activeAttemptId;
+  const isCompleted = mock.availabilityStatus === "COMPLETED" && !mock.activeAttemptId;
+  const isUpcoming = mock.availabilityStatus === "UPCOMING" && !mock.activeAttemptId;
+  const canStart = !isExpired && !isCompleted && !isUpcoming;
+
+  const unavailableReason = isExpired
+    ? "The availability window for this examination has expired. You can no longer attempt this test."
+    : isCompleted
+      ? "You have already completed this examination and used your allowed attempts."
+      : isUpcoming
+        ? "This examination has not started yet. Please check back at the scheduled time."
+        : null;
+
   const handleStartExam = async () => {
+    if (!canStart) return;
     if (mock.activeAttemptId) {
       onOpenChange(false);
       router.push(`/exam/${mock.activeAttemptId}`);
@@ -191,10 +205,10 @@ export function MockInstructionsDialog({
           </div>
         </div>
 
-        {error && (
+        {(unavailableReason || error) && (
           <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
             <AlertTriangle className="size-4 shrink-0" />
-            <p>{error}</p>
+            <p>{unavailableReason ?? error}</p>
           </div>
         )}
 
@@ -207,28 +221,30 @@ export function MockInstructionsDialog({
           >
             Close Guidelines
           </Button>
-          <Button
-            onClick={handleStartExam}
-            disabled={isStarting || (mock.availabilityStatus === "COMPLETED" && !mock.activeAttemptId)}
-            className="rounded-full bg-brand-red text-xs font-semibold text-white shadow-primary hover:bg-brand-red-hover disabled:opacity-50"
-          >
-            {isStarting ? (
-              <>
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-                Preparing CBT Engine...
-              </>
-            ) : mock.activeAttemptId ? (
-              <>
-                <Play className="mr-1.5 size-4" />
-                Resume Active Examination
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="mr-1.5 size-4" />
-                Start CBT Test Engine
-              </>
-            )}
-          </Button>
+          {canStart && (
+            <Button
+              onClick={handleStartExam}
+              disabled={isStarting}
+              className="rounded-full bg-brand-red text-xs font-semibold text-white shadow-primary hover:bg-brand-red-hover disabled:opacity-50"
+            >
+              {isStarting ? (
+                <>
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  Preparing CBT Engine...
+                </>
+              ) : mock.activeAttemptId ? (
+                <>
+                  <Play className="mr-1.5 size-4" />
+                  Resume Active Examination
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="mr-1.5 size-4" />
+                  Start CBT Test Engine
+                </>
+              )}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

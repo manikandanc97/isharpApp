@@ -3,7 +3,6 @@
 import {
   BarChart3,
   BookCheck,
-  BookOpen,
   FileQuestion,
   LayoutGrid,
 } from "lucide-react";
@@ -16,7 +15,6 @@ interface StudentTabNavProps {
   counts?: {
     dpp?: number;
     mocks?: number;
-    subjects?: number;
   };
 }
 
@@ -34,21 +32,15 @@ export function StudentTabNav({
     },
     {
       id: "dpp" as const,
-      label: "Question Bank",
+      label: "DPP",
       icon: FileQuestion,
-      count: counts?.dpp,
+      count: undefined,
     },
     {
       id: "mocks" as const,
       label: "Mock Tests",
       icon: BookCheck,
       count: counts?.mocks,
-    },
-    {
-      id: "subjects" as const,
-      label: "Curriculum & Syllabus",
-      icon: BookOpen,
-      count: counts?.subjects,
     },
     {
       id: "analytics" as const,

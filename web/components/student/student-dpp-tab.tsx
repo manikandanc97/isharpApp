@@ -19,6 +19,25 @@ interface StudentDppTabProps {
   initialSubjectFilter?: string;
 }
 
+function readDppStorage<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeDppStorage<T>(key: string, value: T): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 export function StudentDppTab({
   data,
   globalLanguage,
@@ -43,21 +62,40 @@ export function StudentDppTab({
     initialSubjectFilter,
   });
 
-  // Local interactive states for student engagement
-  const [practicedMap, setPracticedMap] = useState<Record<string, boolean>>({});
-  const [bookmarkedMap, setBookmarkedMap] = useState<Record<string, boolean>>({});
-  const [cardLangMap, setCardLangMap] = useState<Record<string, CardLanguage>>({});
+  const studentStorageKey = data.student.profileId || data.student.studentId || "default";
+  const practicedStorageKey = `isharp:dpp:practiced:${studentStorageKey}`;
+  const bookmarkedStorageKey = `isharp:dpp:bookmarked:${studentStorageKey}`;
+  const cardLangStorageKey = `isharp:dpp:card-lang:${studentStorageKey}`;
+
+  // Persisted interactive states for student engagement
+  const [practicedMap, setPracticedMap] = useState<Record<string, boolean>>(() =>
+    readDppStorage<Record<string, boolean>>(practicedStorageKey, {}),
+  );
+  const [bookmarkedMap, setBookmarkedMap] = useState<Record<string, boolean>>(() =>
+    readDppStorage<Record<string, boolean>>(bookmarkedStorageKey, {}),
+  );
+  const [cardLangMap, setCardLangMap] = useState<Record<string, CardLanguage>>(() =>
+    readDppStorage<Record<string, CardLanguage>>(cardLangStorageKey, {}),
+  );
   const [expandedSolutions, setExpandedSolutions] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const practicedCount = Object.values(practicedMap).filter(Boolean).length;
+  const practicedCount = data.recentQuestions.filter((q) => practicedMap[q.id]).length;
 
   const togglePracticed = (id: string) => {
-    setPracticedMap((prev) => ({ ...prev, [id]: !prev[id] }));
+    setPracticedMap((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      writeDppStorage(practicedStorageKey, next);
+      return next;
+    });
   };
 
   const toggleBookmark = (id: string) => {
-    setBookmarkedMap((prev) => ({ ...prev, [id]: !prev[id] }));
+    setBookmarkedMap((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      writeDppStorage(bookmarkedStorageKey, next);
+      return next;
+    });
   };
 
   const toggleSolution = (id: string) => {
@@ -65,7 +103,11 @@ export function StudentDppTab({
   };
 
   const handleCardLangChange = (id: string, lang: CardLanguage) => {
-    setCardLangMap((prev) => ({ ...prev, [id]: lang }));
+    setCardLangMap((prev) => {
+      const next = { ...prev, [id]: lang };
+      writeDppStorage(cardLangStorageKey, next);
+      return next;
+    });
   };
 
   const handleCopyId = async (id: string) => {
