@@ -71,25 +71,47 @@ export function databasePoolConfig(connectionString: string): PoolConfig {
   };
 }
 
+const TRANSIENT_DB_CODES = new Set([
+  'P1001',
+  'P1002',
+  'P1008',
+  'P1017',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'EPIPE',
+]);
+
 export function isTransientConnectionError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const err = error as {
     code?: string;
     message?: string;
+    cause?: { code?: string; message?: string };
     meta?: { driverAdapterError?: { cause?: { kind?: string } } };
   };
-  return (
-    err.code === 'P1017' ||
-    err.meta?.driverAdapterError?.cause?.kind === 'ConnectionClosed' ||
-    (typeof err.message === 'string' &&
-      (err.message.includes('Server has closed the connection') ||
-        err.message.includes('ConnectionClosed')))
+  if (err.code && TRANSIENT_DB_CODES.has(err.code)) return true;
+  if (err.cause?.code && TRANSIENT_DB_CODES.has(err.cause.code)) return true;
+  if (err.meta?.driverAdapterError?.cause?.kind === 'ConnectionClosed') {
+    return true;
+  }
+
+  const messages = [err.message, err.cause?.message].filter(
+    (value): value is string => typeof value === 'string',
+  );
+  return messages.some(
+    (msg) =>
+      msg.includes('Server has closed the connection') ||
+      msg.includes('ConnectionClosed') ||
+      msg.includes('Connection terminated due to connection timeout') ||
+      msg.includes('Connection terminated unexpectedly') ||
+      msg.includes('timeout exceeded when trying to connect'),
   );
 }
 
 export async function withTransientDbRetry<T>(
   fn: () => Promise<T>,
-  maxAttempts = 2,
+  maxAttempts = 3,
 ): Promise<T> {
   let attempt = 0;
   while (true) {
@@ -98,7 +120,7 @@ export async function withTransientDbRetry<T>(
     } catch (err) {
       attempt++;
       if (attempt < maxAttempts && isTransientConnectionError(err)) {
-        await new Promise((r) => setTimeout(r, 100));
+        await new Promise((r) => setTimeout(r, 150 * attempt));
         continue;
       }
       throw err;

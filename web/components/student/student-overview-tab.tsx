@@ -34,7 +34,7 @@ export function StudentOverviewTab({
   onOpenMockDetails,
 }: StudentOverviewTabProps) {
   const [copiedId, setCopiedId] = useState(false);
-  const { greeting, icon: greetingIcon } = getTimeGreeting();
+  const { greeting } = getTimeGreeting();
 
   const handleCopyStudentId = async () => {
     try {
@@ -73,7 +73,7 @@ export function StudentOverviewTab({
             </div>
 
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              {greeting}, {data.student.displayName} {greetingIcon}
+              {greeting}, {data.student.displayName}
             </h1>
 
             <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-600">
@@ -130,8 +130,12 @@ export function StudentOverviewTab({
         </div>
       </section>
 
-      {/* 5-Column Stats Grid */}
-      <StudentOverviewStatGrid summary={data.summary} onTabChange={onTabChange} />
+      {/* 5-Column Enterprise KPI Grid */}
+      <StudentOverviewStatGrid
+        mockTests={data.mockTests}
+        analytics={data.analytics}
+        onTabChange={onTabChange}
+      />
 
       {/* Dual Highlights: Upcoming Mocks & Curriculum Snapshot */}
       <div className="grid gap-6 lg:grid-cols-2">

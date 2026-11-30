@@ -10,7 +10,9 @@ export type AuthNoticeCode =
   | 'unauthorized'
   | 'oauth_cancelled'
   | 'oauth_invalid_callback'
-  | 'oauth_exchange_failed';
+  | 'oauth_exchange_failed'
+  | 'oauth_account_inactive'
+  | 'oauth_account_conflict';
 
 const AUTH_QUERY_PARAMS_TO_STRIP = [
   'reason',
@@ -212,6 +214,22 @@ export function getAuthNoticeMessage(
   if (code === 'oauth_exchange_failed') {
     return {
       authError: 'We could not complete Google sign-in. Please try again.',
+      sessionExpiredNotice: '',
+    };
+  }
+
+  if (code === 'oauth_account_inactive') {
+    return {
+      authError:
+        'This account has been deactivated. Please contact I-Sharp Academy.',
+      sessionExpiredNotice: '',
+    };
+  }
+
+  if (code === 'oauth_account_conflict') {
+    return {
+      authError:
+        'This Google email conflicts with an existing student record. Please contact I-Sharp Academy.',
       sessionExpiredNotice: '',
     };
   }

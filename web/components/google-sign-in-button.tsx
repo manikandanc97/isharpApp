@@ -5,12 +5,24 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
-  buildOAuthPopupCallbackUrl,
+  buildOAuthCallbackUrl,
+  OAUTH_POPUP_CHANNEL,
+  OAUTH_POPUP_COOKIE,
   OAUTH_POPUP_RESULT_KEY,
   oauthStatusMessages,
 } from '@/lib/oauth-flow';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+
+function setPopupCookie(enabled: boolean) {
+  if (typeof document === 'undefined') return;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  if (enabled) {
+    document.cookie = `${OAUTH_POPUP_COOKIE}=1; path=/; max-age=300; SameSite=Lax${secure}`;
+  } else {
+    document.cookie = `${OAUTH_POPUP_COOKIE}=; path=/; max-age=0; SameSite=Lax${secure}`;
+  }
+}
 
 export function GoogleSignInButton({
   className,
@@ -25,6 +37,12 @@ export function GoogleSignInButton({
   const [loading, setLoading] = useState(false);
   const popupRef = useRef<Window | null>(null);
   const closeWatcherRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const handledRef = useRef(false);
+  const onErrorRef = useRef(onError);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   function stopWatchingPopup() {
     if (closeWatcherRef.current) {
@@ -35,7 +53,10 @@ export function GoogleSignInButton({
 
   useEffect(() => {
     function finish(result: OAuthPopupResult) {
+      if (handledRef.current) return;
+      handledRef.current = true;
       stopWatchingPopup();
+      setPopupCookie(false);
       popupRef.current = null;
       setLoading(false);
 
@@ -45,7 +66,7 @@ export function GoogleSignInButton({
         return;
       }
 
-      onError?.(
+      onErrorRef.current?.(
         oauthStatusMessages[result.state] ??
           'Google sign-in could not be completed. Please try again.',
       );
@@ -68,16 +89,34 @@ export function GoogleSignInButton({
       }
     }
 
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel(OAUTH_POPUP_CHANNEL);
+        channel.onmessage = (event: MessageEvent<unknown>) => {
+          if (isOAuthPopupResult(event.data)) finish(event.data);
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
     window.addEventListener('message', onMessage);
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('message', onMessage);
       window.removeEventListener('storage', onStorage);
+      channel?.close();
       stopWatchingPopup();
     };
-  }, [onError, router]);
+  }, [router]);
 
   async function signIn() {
+    handledRef.current = false;
+    setLoading(true);
+    onErrorRef.current?.('');
+
+    const redirectTo = buildOAuthCallbackUrl(window.location.origin);
     const width = 520;
     const height = 680;
     const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
@@ -89,19 +128,33 @@ export function GoogleSignInButton({
     );
 
     if (!popup) {
-      onError?.('Please allow popups for this site, then try Google sign-in again.');
+      setPopupCookie(false);
+      try {
+        const supabase = createClient();
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo },
+        });
+        if (error) throw error;
+      } catch (error) {
+        onErrorRef.current?.(
+          error instanceof Error
+            ? error.message
+            : 'Please allow popups for this site, then try Google sign-in again.',
+        );
+        setLoading(false);
+      }
       return;
     }
 
+    setPopupCookie(true);
     popupRef.current = popup;
-    setLoading(true);
-    onError?.('');
     try {
       const supabase = createClient();
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: buildOAuthPopupCallbackUrl(window.location.origin),
+          redirectTo,
           skipBrowserRedirect: true,
         },
       });
@@ -112,13 +165,17 @@ export function GoogleSignInButton({
       closeWatcherRef.current = setInterval(() => {
         if (!popup.closed) return;
         stopWatchingPopup();
+        setPopupCookie(false);
         popupRef.current = null;
-        setLoading(false);
+        if (!handledRef.current) {
+          setLoading(false);
+        }
       }, 500);
     } catch (error) {
       popup.close();
+      setPopupCookie(false);
       popupRef.current = null;
-      onError?.(
+      onErrorRef.current?.(
         error instanceof Error
           ? error.message
           : 'Google sign-in could not be started.',

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { ApiClientError } from '@/lib/api-client';
 import { resolvePostAuthDestination } from '@/lib/auth-redirect';
 import {
   clearAuthRedirectCookies,
@@ -7,14 +8,22 @@ import {
   setAuthRedirectCookies,
 } from '@/lib/auth-redirect-cookies';
 import type { AuthenticatedSession } from '@/lib/auth-session';
+import { retryTransientAuth } from '@/lib/auth-verification';
 import { getNestApiClient } from '@/lib/nest-api';
 import {
   getOAuthCallbackState,
+  OAUTH_POPUP_CHANNEL,
+  OAUTH_POPUP_COOKIE,
   OAUTH_POPUP_RESULT_KEY,
   type OAuthCallbackState,
 } from '@/lib/oauth-flow';
 import { createClient } from '@/lib/supabase/server';
 import { isSecureCookieContext } from '@/lib/supabase/session-config';
+
+function clearPopupCookie(response: NextResponse) {
+  response.cookies.delete(OAUTH_POPUP_COOKIE);
+  return response;
+}
 
 function loginErrorRedirect(request: NextRequest, state: OAuthCallbackState) {
   const url = new URL('/login', request.url);
@@ -23,7 +32,7 @@ function loginErrorRedirect(request: NextRequest, state: OAuthCallbackState) {
     notice: `oauth_${state}`,
     secure: isSecureCookieContext(request),
   });
-  return response;
+  return clearPopupCookie(response);
 }
 
 function popupResultResponse(
@@ -35,6 +44,7 @@ function popupResultResponse(
   const serializedResult = JSON.stringify(result).replace(/</g, '\\u003c');
   const serializedOrigin = JSON.stringify(request.nextUrl.origin);
   const serializedStorageKey = JSON.stringify(OAUTH_POPUP_RESULT_KEY);
+  const serializedChannel = JSON.stringify(OAUTH_POPUP_CHANNEL);
   const html = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"><title>Google sign-in</title></head>
@@ -42,6 +52,11 @@ function popupResultResponse(
     <p id="status">Completing Google sign-in&hellip;</p>
     <script>
       const result = ${serializedResult};
+      try {
+        const channel = new BroadcastChannel(${serializedChannel});
+        channel.postMessage(result);
+        channel.close();
+      } catch {}
       try {
         localStorage.setItem(${serializedStorageKey}, JSON.stringify(result));
         localStorage.removeItem(${serializedStorageKey});
@@ -55,7 +70,7 @@ function popupResultResponse(
   </body>
 </html>`;
 
-  return new NextResponse(html, {
+  const response = new NextResponse(html, {
     headers: {
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
@@ -63,15 +78,27 @@ function popupResultResponse(
       'Content-Type': 'text/html; charset=utf-8',
     },
   });
+  return clearPopupCookie(response);
+}
+
+function errorResponse(
+  request: NextRequest,
+  isPopup: boolean,
+  state: OAuthCallbackState,
+) {
+  return isPopup
+    ? popupResultResponse(request, { type: 'isharp:oauth-error', state })
+    : loginErrorRedirect(request, state);
 }
 
 export async function GET(request: NextRequest) {
-  const isPopup = request.nextUrl.searchParams.get('popup') === '1';
+  const isPopup =
+    request.nextUrl.searchParams.get('popup') === '1' ||
+    request.cookies.get(OAUTH_POPUP_COOKIE)?.value === '1';
+
   const state = getOAuthCallbackState(request.nextUrl.searchParams);
   if (state) {
-    return isPopup
-      ? popupResultResponse(request, { type: 'isharp:oauth-error', state })
-      : loginErrorRedirect(request, state);
+    return errorResponse(request, isPopup, state);
   }
 
   try {
@@ -80,17 +107,14 @@ export async function GET(request: NextRequest) {
       request.nextUrl.searchParams.get('code')!,
     );
     if (error || !data.session?.access_token) {
-      return isPopup
-        ? popupResultResponse(request, {
-            type: 'isharp:oauth-error',
-            state: 'exchange_failed',
-          })
-        : loginErrorRedirect(request, 'exchange_failed');
+      return errorResponse(request, isPopup, 'exchange_failed');
     }
 
-    const session = await getNestApiClient().request<AuthenticatedSession>(
-      '/api/auth/me',
-      { accessToken: data.session.access_token, cache: 'no-store' },
+    const session = await retryTransientAuth(() =>
+      getNestApiClient({ timeoutMs: 20_000 }).request<AuthenticatedSession>(
+        '/api/auth/me',
+        { accessToken: data.session.access_token, cache: 'no-store' },
+      ),
     );
 
     const { returnUrl } = readAuthRedirectCookiesFromRequest(request);
@@ -102,16 +126,23 @@ export async function GET(request: NextRequest) {
           type: 'isharp:oauth-complete',
           destination,
         })
-      : NextResponse.redirect(new URL(destination, request.url));
+      : clearPopupCookie(NextResponse.redirect(new URL(destination, request.url)));
 
     clearAuthRedirectCookies(response, secure);
     return response;
-  } catch {
-    return isPopup
-      ? popupResultResponse(request, {
-          type: 'isharp:oauth-error',
-          state: 'exchange_failed',
-        })
-      : loginErrorRedirect(request, 'exchange_failed');
+  } catch (error) {
+    console.error(
+      '[AuthCallback] Failed to complete Google sign-in:',
+      error instanceof Error ? error.message : 'Unknown error',
+    );
+    if (error instanceof ApiClientError) {
+      if (error.status === 403) {
+        return errorResponse(request, isPopup, 'account_inactive');
+      }
+      if (error.status === 409) {
+        return errorResponse(request, isPopup, 'account_conflict');
+      }
+    }
+    return errorResponse(request, isPopup, 'exchange_failed');
   }
 }

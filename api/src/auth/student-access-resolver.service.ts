@@ -70,15 +70,17 @@ export class StudentAccessResolver {
         return existing;
 
       if (isStudent && existing.email) {
-        const roster = await this.prisma.trustedInstitutionStudent.findUnique({
-          where: { email: email ?? existing.email },
-          select: {
-            id: true,
-            studentId: true,
-            authUserId: true,
-            isActive: true,
-          },
-        });
+        const roster = await withTransientDbRetry(() =>
+          this.prisma.trustedInstitutionStudent.findUnique({
+            where: { email: email ?? existing.email! },
+            select: {
+              id: true,
+              studentId: true,
+              authUserId: true,
+              isActive: true,
+            },
+          }),
+        );
         if (roster?.authUserId && roster.authUserId !== authUserId)
           throw new ConflictException(
             'Internal student email is already linked to another account',
@@ -102,8 +104,9 @@ export class StudentAccessResolver {
       }
     }
 
-    return this.prisma.$transaction(
-      async (tx) => {
+    return withTransientDbRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
         let profile = await tx.userProfile.findUnique({
           where: { authUserId },
           select: studentProfileSelect,
@@ -315,6 +318,7 @@ export class StudentAccessResolver {
         maxWait: 10_000,
         timeout: 15_000,
       },
+      ),
     );
   }
 }
