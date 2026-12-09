@@ -21,9 +21,16 @@ import { OfflineExaminationModule } from './offline-examination/offline-examinat
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
+const isTestEnv =
+  process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: isTestEnv ? ['.env.test.local', '.env.test'] : '.env',
+      validate: validateEnv,
+    }),
     PrismaModule,
     AuditLogModule,
     AccessModule,

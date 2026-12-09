@@ -27,4 +27,4 @@ Download the current `.xlsx` template from **Admin → Question Bank → Excel t
 
 ## Local verification
 
-Run the API at `http://localhost:3001`, the web app at `http://localhost:3000`, sign in as an approved ADMIN/SUPERADMIN, then open `http://localhost:3000/dashboard/admin` and select **Question Bank**.
+Run the API at `http://localhost:4001`, the web app at `http://localhost:3000`, sign in as an approved ADMIN/SUPERADMIN, then open `http://localhost:3000/dashboard/admin` and select **Question Bank**.

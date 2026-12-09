@@ -113,7 +113,7 @@ async function main() {
 
   const server = app.getHttpServer();
   const address = server.address();
-  const port = typeof address === 'object' && address ? address.port : 3001;
+  const port = typeof address === 'object' && address ? address.port : 4001;
   const baseUrl = `http://127.0.0.1:${port}`;
   console.log(`NestJS HTTP Server listening on real TCP loopback: ${baseUrl}\n`);
 

@@ -4,10 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:test": "node scripts/run-test-env.mjs next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "node scripts/run-test-env.mjs vitest run",
+    "test:e2e": "node scripts/run-test-env.mjs playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

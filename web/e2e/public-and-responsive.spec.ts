@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test-fixtures';
 
 const VIEWPORTS = [
   { name: 'mobile-360', width: 360, height: 800 },
@@ -24,7 +24,7 @@ test.describe('iSharp Academy Public, Auth Guards, Responsive & Perf E2E', () =>
       const onConsole = (msg: { type: () => string; text: () => string }) => {
         if (msg.type() === 'error') {
           const text = msg.text();
-          // Standalone Next.js E2E without NestJS API on 3001 returns 503 on /api/* backend proxies
+          // Standalone Next.js E2E without NestJS API on 4001 returns 503 on /api/* backend proxies
           if (text.includes('503 (Service Unavailable)')) {
             return;
           }

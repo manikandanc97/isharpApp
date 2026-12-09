@@ -11,7 +11,7 @@ describe('API client', () => {
       }),
     );
     const client = createApiClient({
-      baseUrl: 'http://localhost:3001/',
+      baseUrl: 'http://localhost:4001/',
       fetchImpl,
     });
 
@@ -19,7 +19,7 @@ describe('API client', () => {
       status: 'ok',
     });
     expect(fetchImpl).toHaveBeenCalledWith(
-      'http://localhost:3001/api/health',
+      'http://localhost:4001/api/health',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
@@ -47,7 +47,7 @@ describe('API client', () => {
 
   it('returns typed HTTP errors with the server message', async () => {
     const client = createApiClient({
-      baseUrl: 'http://localhost:3001',
+      baseUrl: 'http://localhost:4001',
       fetchImpl: vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ message: 'Insufficient permissions' }), {
           status: 403,
@@ -66,7 +66,7 @@ describe('API client', () => {
 
   it('rejects invalid JSON instead of silently accepting it', async () => {
     const client = createApiClient({
-      baseUrl: 'http://localhost:3001',
+      baseUrl: 'http://localhost:4001',
       fetchImpl: vi.fn().mockResolvedValue(new Response('not-json')),
     });
 
@@ -84,7 +84,7 @@ describe('API client', () => {
       }),
     );
     const client = createApiClient({
-      baseUrl: 'http://localhost:3001',
+      baseUrl: 'http://localhost:4001',
       defaultTimeoutMs: 5,
       fetchImpl: fetchImpl as typeof fetch,
     });

@@ -116,7 +116,7 @@ database-backed roles. It requires a valid Supabase Bearer token.
 
 ## Frontend connection and CORS
 
-The API listens on `PORT` (default `3001`). `GET /api/health` checks both the
+The API listens on `PORT` (default `4001`). `GET /api/health` checks both the
 API and PostgreSQL. CORS allows `FRONTEND_LOCAL_ORIGIN` (default
 `http://localhost:3000`) and the optional explicit
 `FRONTEND_PRODUCTION_ORIGIN`; all other browser origins are rejected. Wildcard

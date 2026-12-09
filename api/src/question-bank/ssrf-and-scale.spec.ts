@@ -30,7 +30,7 @@ describe('SSRF Hardening & 300-Question Fingerprint Benchmark', () => {
       'http://2130706433/decimal.png',
       'http://100.64.0.1/cgnat.png',
       'http://169.254.169.254/latest/meta-data/',
-      'http://localhost:3001/admin.png',
+      'http://localhost:4001/admin.png',
       'http://internal.local/secret.png',
       'file:///etc/passwd',
       'ftp://example.com/file.png',
