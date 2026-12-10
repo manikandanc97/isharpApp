@@ -17,7 +17,7 @@ interface SubjectDialogProps {
   open: boolean;
   onClose: () => void;
   subject?: CurriculumSubject | null;
-  onSave: (data: SubjectFormData) => void;
+  onSave: (data: SubjectFormData) => Promise<void> | void;
 }
 
 export function SubjectDialog({
@@ -50,9 +50,11 @@ function SubjectDialogForm({
   const [code, setCode] = useState(subject?.code ?? "");
   const [description, setDescription] = useState(subject?.description || "");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!name.trim()) {
       setError("Subject name is required");
       return;
@@ -62,13 +64,23 @@ function SubjectDialogForm({
       return;
     }
 
-    onSave({
-      name: name.trim(),
-      code: code.trim().toUpperCase(),
-      description: description.trim() || undefined,
-      isActive: true,
-    });
-    onClose();
+    setError("");
+    setSaving(true);
+    try {
+      await onSave({
+        name: name.trim(),
+        code: code.trim().toUpperCase(),
+        description: description.trim() || undefined,
+        isActive: subject?.isActive ?? true,
+      });
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save subject",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -117,13 +129,16 @@ function SubjectDialogForm({
             <input
               type="text"
               required
+              disabled={isEditing}
               placeholder="e.g. BOTANY, ZOOLOGY, MATH"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold uppercase tracking-wider text-slate-900 outline-none transition placeholder-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold uppercase tracking-wider text-slate-900 outline-none transition placeholder-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-500"
             />
             <p className="text-3xs text-slate-400">
-              Unique uppercase identifier used in question bank mapping and tags.
+              {isEditing
+                ? "Subject code is locked. Name & description update the shared global subject."
+                : "Unique uppercase identifier used in question bank mapping and tags."}
             </p>
           </div>
 
@@ -153,10 +168,17 @@ function SubjectDialogForm({
             <Button
               type="submit"
               size="sm"
+              disabled={saving}
               className="rounded-full bg-brand-navy hover:bg-brand-navy/90 text-white gap-1.5 shadow-xs"
             >
               {isEditing ? <Save className="size-3.5" /> : <Plus className="size-3.5" />}
-              <span>{isEditing ? "Save Changes" : "Create Subject"}</span>
+              <span>
+                {saving
+                  ? "Saving..."
+                  : isEditing
+                  ? "Save Changes"
+                  : "Create Subject"}
+              </span>
             </Button>
           </DialogFooter>
         </form>

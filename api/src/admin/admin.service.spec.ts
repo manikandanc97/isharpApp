@@ -198,7 +198,7 @@ describe('AdminService internal roster management', () => {
         paymentStatus: 'NOT_REQUIRED',
         trustedRecordId: 'roster-id',
         method: 'TRUSTED_ROSTER',
-        verifiedById: 'admin-profile',
+        verifiedById: null,
       }),
     });
     expect(tx.trustedInstitutionStudent.update).toHaveBeenCalledWith({
@@ -319,11 +319,14 @@ describe('AdminService internal roster management', () => {
       where: { id: 'membership-id' },
       data: {
         studentId: 'ISAE0002',
+        status: 'PENDING',
         studentCategory: 'EXTERNAL',
         paymentStatus: 'PENDING',
         paidAccessUntil: null,
         trustedRecordId: null,
         method: null,
+        verifiedAt: null,
+        verifiedById: null,
       },
     });
     expect(tx.studentAccessAudit.create).toHaveBeenCalled();
@@ -441,5 +444,111 @@ describe('AdminService external-to-internal conversion', () => {
         { reason: 'Joined the academy programme' },
       ),
     ).rejects.toThrow('audit write failed');
+  });
+});
+
+describe('AdminService.setUserStatus privilege boundaries', () => {
+  const adminActor = {
+    authUserId: 'auth-admin',
+    profileId: '00000000-0000-4000-8000-000000000001',
+    roles: ['ADMIN'],
+  } as const;
+
+  const superadminActor = {
+    authUserId: 'auth-superadmin',
+    profileId: '00000000-0000-4000-8000-000000000002',
+    roles: ['SUPERADMIN'],
+  } as const;
+
+  function buildServiceForTarget(targetRoles: string[]) {
+    const targetRecord = {
+      id: '00000000-0000-4000-8000-000000000099',
+      displayName: 'Target User',
+      email: 'target@example.com',
+      isActive: true,
+      createdAt: new Date('2026-11-01T00:00:00Z'),
+      userRoles: targetRoles.map((name) => ({ role: { name } })),
+      institutionMembership: null,
+    };
+    const update = vi.fn().mockResolvedValue({ ...targetRecord, isActive: false });
+    const tx = { userProfile: { update } };
+    const $transaction = vi.fn(async (cb: (client: typeof tx) => unknown) =>
+      cb(tx),
+    );
+    const service = new AdminService({
+      userProfile: { findUnique: vi.fn().mockResolvedValue(targetRecord) },
+      $transaction,
+    } as never);
+    return { service, $transaction, update };
+  }
+
+  it('forbids ADMIN from deactivating a SUPERADMIN account', async () => {
+    const { service, $transaction } = buildServiceForTarget(['SUPERADMIN']);
+    await expect(
+      service.setUserStatus(
+        adminActor as never,
+        '00000000-0000-4000-8000-000000000099',
+        { isActive: false },
+      ),
+    ).rejects.toThrow('Only SUPERADMIN can manage administrator accounts');
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('forbids ADMIN from deactivating another ADMIN account', async () => {
+    const { service, $transaction } = buildServiceForTarget(['ADMIN']);
+    await expect(
+      service.setUserStatus(
+        adminActor as never,
+        '00000000-0000-4000-8000-000000000099',
+        { isActive: false },
+      ),
+    ).rejects.toThrow('Only SUPERADMIN can manage administrator accounts');
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows SUPERADMIN to deactivate an ADMIN account', async () => {
+    const { service, update } = buildServiceForTarget(['ADMIN']);
+    const result = await service.setUserStatus(
+      superadminActor as never,
+      '00000000-0000-4000-8000-000000000099',
+      { isActive: false },
+    );
+    expect(update).toHaveBeenCalled();
+    expect(result.isActive).toBe(false);
+  });
+
+  it('allows ADMIN to deactivate a STUDENT account', async () => {
+    const { service, update } = buildServiceForTarget(['STUDENT']);
+    const result = await service.setUserStatus(
+      adminActor as never,
+      '00000000-0000-4000-8000-000000000099',
+      { isActive: false },
+    );
+    expect(update).toHaveBeenCalled();
+    expect(result.isActive).toBe(false);
+  });
+});
+
+describe('AdminService course conflict handling', () => {
+  const actor = {
+    authUserId: 'auth-admin',
+    profileId: '00000000-0000-4000-8000-000000000001',
+    roles: ['ADMIN'],
+  } as const;
+
+  it('maps duplicate course code P2002 to ConflictException on createCourse', async () => {
+    const p2002 = Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+    });
+    const service = new AdminService({
+      $transaction: vi.fn().mockRejectedValue(p2002),
+    } as never);
+
+    await expect(
+      service.createCourse(actor as never, {
+        code: 'NEET',
+        title: 'Duplicate NEET',
+      }),
+    ).rejects.toThrow('Course code already exists');
   });
 });

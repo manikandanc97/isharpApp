@@ -92,6 +92,7 @@ export function RolePermissionSelector({
                   <td className="px-2.5 py-2.5 text-center">
                     <div className="flex justify-center">
                       <Checkbox
+                        aria-label={`View permissions for ${perm.module}`}
                         checked={perm.canRead}
                         disabled={lockedRolesRow}
                         onCheckedChange={(checked) =>
@@ -107,7 +108,9 @@ export function RolePermissionSelector({
                   <td className="px-2.5 py-2.5 text-center">
                     <div className="flex justify-center">
                       <Checkbox
+                        aria-label={`Create permissions for ${perm.module}`}
                         checked={perm.canCreate}
+                        disabled={lockedRolesRow}
                         onCheckedChange={(checked) =>
                           onToggleAction(
                             perm.screenId,
@@ -121,6 +124,7 @@ export function RolePermissionSelector({
                   <td className="px-2.5 py-2.5 text-center">
                     <div className="flex justify-center">
                       <Checkbox
+                        aria-label={`Edit permissions for ${perm.module}`}
                         checked={perm.canEdit}
                         disabled={lockedRolesRow}
                         onCheckedChange={(checked) =>
@@ -136,7 +140,9 @@ export function RolePermissionSelector({
                   <td className="px-2.5 py-2.5 text-center">
                     <div className="flex justify-center">
                       <Checkbox
+                        aria-label={`Delete permissions for ${perm.module}`}
                         checked={perm.canDelete}
+                        disabled={lockedRolesRow}
                         onCheckedChange={(checked) =>
                           onToggleAction(
                             perm.screenId,
@@ -150,6 +156,7 @@ export function RolePermissionSelector({
                   <td className="px-2.5 py-2.5 text-center">
                     <div className="flex justify-center">
                       <Checkbox
+                        aria-label={`All permissions for ${perm.module}`}
                         checked={allChecked}
                         disabled={lockedRolesRow}
                         onCheckedChange={(checked) =>

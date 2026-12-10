@@ -310,5 +310,12 @@ describe('RBAC (e2e)', () => {
       'admin',
     ).expect(403));
 
+  it('prevents ADMIN from deactivating a SUPERADMIN account via user status endpoint', () =>
+    request(app.getHttpServer())
+      .patch(`/api/admin/users/${identities.superadmin.profileId}/status`)
+      .set('Authorization', 'Bearer admin')
+      .send({ isActive: false })
+      .expect(403));
+
   afterAll(async () => app.close());
 });

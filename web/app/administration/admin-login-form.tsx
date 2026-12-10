@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Headphones, Shield } from "lucide-react";
@@ -25,6 +25,10 @@ export function AdminLoginForm({
   initialAuthError?: string;
 }) {
   const router = useRouter();
+  const formId = useId();
+  const emailId = `${formId}-email`;
+  const passwordId = `${formId}-password`;
+  const headingId = `${formId}-heading`;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -139,7 +143,7 @@ export function AdminLoginForm({
 
   return (
     <AuthLoginForm
-      headingId="admin-login-heading"
+      headingId={headingId}
       heading="Administrator Sign In"
       subtitle="Sign in to access curriculum management, question banks & telemetry."
       topBadge={
@@ -154,7 +158,7 @@ export function AdminLoginForm({
           <span>Secure Login</span>
         </div>
       }
-      emailId="admin-email"
+      emailId={emailId}
       emailLabel="Administrator Email *"
       emailPlaceholder="admin@isharpacademy.in"
       email={email}
@@ -167,7 +171,7 @@ export function AdminLoginForm({
       onEmailBlurInvalid={(message) =>
         setErrors((prev) => ({ ...prev, email: message }))
       }
-      passwordId="admin-pass"
+      passwordId={passwordId}
       passwordLabel="Security Passcode *"
       passwordPlaceholder="Enter your security passcode"
       password={password}

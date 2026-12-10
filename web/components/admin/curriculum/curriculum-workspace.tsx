@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import {
+  AlertCircle,
   BookOpen,
   BookOpenCheck,
   CheckCircle2,
+  Download,
 } from "lucide-react";
 import type { Course } from "@/components/admin/admin-types";
 import {
@@ -22,6 +24,7 @@ interface CurriculumWorkspaceProps {
   course: Course;
   allCourses?: Course[];
   onSelectCourse?: (courseId: string) => void;
+  onRefresh?: () => Promise<void>;
   academicYear?: string;
 }
 
@@ -29,12 +32,22 @@ export function CurriculumWorkspace({
   course,
   allCourses,
   onSelectCourse,
+  onRefresh,
 }: CurriculumWorkspaceProps) {
   const [notice, setNotice] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
   const triggerNotice = (msg: string) => {
+    setErrorMsg("");
     setNotice(msg);
     setTimeout(() => setNotice(""), 3500);
+  };
+
+  const triggerError = (err: unknown) => {
+    setNotice("");
+    setErrorMsg(
+      err instanceof Error ? err.message : "Failed to update curriculum.",
+    );
   };
 
   const {
@@ -44,6 +57,9 @@ export function CurriculumWorkspace({
     setSelectedSubjectId,
     activeChapters,
     totalChaptersAcrossAllSubjects,
+    hasLegacyDraft,
+    exportLegacyDraft,
+    dismissLegacyNotice,
     addSubject,
     editSubject,
     reorderSubject,
@@ -57,7 +73,7 @@ export function CurriculumWorkspace({
     editTopic,
     deleteTopic,
     reorderTopic,
-  } = useCurriculum(course);
+  } = useCurriculum(course, onRefresh);
 
   return (
     <div className="space-y-6">
@@ -66,6 +82,50 @@ export function CurriculumWorkspace({
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-2xs">
           <CheckCircle2 className="size-4 text-emerald-600" />
           <span>{notice}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800 shadow-2xs"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 text-rose-600" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMsg("")}
+            className="text-rose-700 hover:text-rose-900 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {hasLegacyDraft && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 shadow-2xs">
+          <span>
+            Legacy browser-only curriculum draft detected in localStorage. Database records are now authoritative; export your old draft if needed.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportLegacyDraft}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              <Download className="size-3.5" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={dismissLegacyNotice}
+              className="text-xs font-semibold text-amber-800 hover:text-amber-950 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -196,36 +256,72 @@ export function CurriculumWorkspace({
           <ChapterTable
             subject={selectedSubject}
             chapters={activeChapters}
-            onAddChapter={(subId, data) => {
-              addChapter(subId, data);
+            onAddChapter={async (subId, data) => {
+              await addChapter(subId, data);
               triggerNotice(`Chapter "${data.title}" added to ${selectedSubject?.name}`);
             }}
-            onEditChapter={(chId, data) => {
-              editChapter(chId, data);
+            onEditChapter={async (chId, data) => {
+              await editChapter(chId, data);
               triggerNotice("Chapter details updated");
             }}
-            onToggleActive={(chId) => {
-              toggleChapterActive(chId);
-              triggerNotice("Chapter status updated");
+            onToggleActive={async (chId) => {
+              try {
+                await toggleChapterActive(chId);
+                triggerNotice("Chapter status updated");
+              } catch (err) {
+                triggerError(err);
+              }
             }}
-            onReorder={reorderChapter}
-            onDeleteChapter={(chId) => {
-              deleteChapter(chId);
-              triggerNotice("Chapter removed from curriculum");
+            onReorder={async (chId, dir) => {
+              try {
+                await reorderChapter(chId, dir);
+              } catch (err) {
+                triggerError(err);
+              }
             }}
-            onAddTopic={(chId, data) => {
-              addTopic(chId, data);
-              triggerNotice("Curriculum topic added");
+            onDeleteChapter={async (chId) => {
+              try {
+                await deleteChapter(chId);
+                triggerNotice("Chapter removed from curriculum");
+              } catch (err) {
+                triggerError(err);
+              }
             }}
-            onEditTopic={(chId, tId, data) => {
-              editTopic(chId, tId, data);
-              triggerNotice("Topic updated");
+            onAddTopic={async (chId, data) => {
+              try {
+                await addTopic(chId, data);
+                triggerNotice(`Topic "${data.title}" added`);
+              } catch (err) {
+                triggerError(err);
+                throw err;
+              }
             }}
-            onDeleteTopic={(chId, tId) => {
-              deleteTopic(chId, tId);
-              triggerNotice("Topic removed");
+            onEditTopic={async (chId, topicId, data) => {
+              try {
+                await editTopic(chId, topicId, data);
+                triggerNotice("Topic updated");
+              } catch (err) {
+                triggerError(err);
+                throw err;
+              }
             }}
-            onReorderTopic={reorderTopic}
+            onDeleteTopic={async (chId, topicId) => {
+              try {
+                await deleteTopic(chId, topicId);
+                triggerNotice("Topic deleted");
+              } catch (err) {
+                triggerError(err);
+                throw err;
+              }
+            }}
+            onReorderTopic={async (chId, topicId, dir) => {
+              try {
+                await reorderTopic(chId, topicId, dir);
+              } catch (err) {
+                triggerError(err);
+                throw err;
+              }
+            }}
           />
         </div>
 
@@ -235,18 +331,28 @@ export function CurriculumWorkspace({
             subjects={subjects}
             selectedSubjectId={selectedSubjectId}
             onSelectSubject={setSelectedSubjectId}
-            onAddSubject={(data) => {
-              addSubject(data);
+            onAddSubject={async (data) => {
+              await addSubject(data);
               triggerNotice(`Subject "${data.name}" successfully created`);
             }}
-            onEditSubject={(subId, data) => {
-              editSubject(subId, data);
+            onEditSubject={async (subId, data) => {
+              await editSubject(subId, data);
               triggerNotice("Subject details updated");
             }}
-            onReorder={reorderSubject}
-            onDeleteSubject={(subId) => {
-              deleteSubject(subId);
-              triggerNotice("Subject removed from curriculum");
+            onReorder={async (subId, dir) => {
+              try {
+                await reorderSubject(subId, dir);
+              } catch (err) {
+                triggerError(err);
+              }
+            }}
+            onDeleteSubject={async (subId) => {
+              try {
+                await deleteSubject(subId);
+                triggerNotice("Subject removed from curriculum");
+              } catch (err) {
+                triggerError(err);
+              }
             }}
           />
         </div>

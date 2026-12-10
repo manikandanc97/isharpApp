@@ -3,7 +3,6 @@ import type {
   CurriculumChapter,
   CurriculumSubject,
 } from "./curriculum-types";
-import { generateDefaultTopicsForChapter } from "./topic-catalog";
 
 export interface CurriculumStoragePayload {
   subjects: CurriculumSubject[];
@@ -11,31 +10,77 @@ export interface CurriculumStoragePayload {
   selectedSubjectId: string | null;
 }
 
-export function loadCachedCurriculum(
-  storageKey: string,
+export function loadLegacyCurriculumDraft(
+  courseId: string,
 ): CurriculumStoragePayload | null {
   if (typeof window === "undefined") return null;
   try {
-    const cached = localStorage.getItem(storageKey);
+    const cached = localStorage.getItem(`isharp_curriculum_v2_${courseId}`);
     if (!cached) return null;
-    return JSON.parse(cached) as CurriculumStoragePayload;
+    const parsed = JSON.parse(cached) as Partial<CurriculumStoragePayload>;
+    const hasSubjects = Array.isArray(parsed.subjects) && parsed.subjects.length > 0;
+    const hasChapters =
+      parsed.chapters &&
+      typeof parsed.chapters === "object" &&
+      Object.values(parsed.chapters).some(
+        (list) => Array.isArray(list) && list.length > 0,
+      );
+    if (!hasSubjects && !hasChapters) return null;
+    return {
+      subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
+      chapters:
+        parsed.chapters && typeof parsed.chapters === "object"
+          ? parsed.chapters
+          : {},
+      selectedSubjectId: parsed.selectedSubjectId ?? null,
+    };
   } catch {
     return null;
   }
 }
 
+export function loadSelectedSubjectPreference(courseId: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(`isharp_curriculum_prefs_${courseId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { selectedSubjectId?: unknown };
+    return typeof parsed.selectedSubjectId === "string"
+      ? parsed.selectedSubjectId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSelectedSubjectPreference(
+  courseId: string,
+  selectedSubjectId: string,
+): void {
+  if (typeof window === "undefined" || !selectedSubjectId) return;
+  try {
+    localStorage.setItem(
+      `isharp_curriculum_prefs_${courseId}`,
+      JSON.stringify({ selectedSubjectId }),
+    );
+  } catch {
+    // Ignore quota errors
+  }
+}
+
 export function buildInitialSubjects(course: Course): CurriculumSubject[] {
-  return course.courseSubjects.map((cs, idx) => ({
-    id: cs.subject.id,
-    courseSubjectId: cs.id,
-    code: cs.subject.code,
-    name: cs.subject.name,
-    description:
-      cs.subject.description || `NEET ${cs.subject.name} Curriculum`,
-    position: idx + 1,
-    isActive: true,
-    chaptersCount: cs.chapters?.length || cs._count?.chapters || 0,
-  }));
+  return [...course.courseSubjects]
+    .sort((a, b) => (a.position ?? 9999) - (b.position ?? 9999))
+    .map((cs, idx) => ({
+      id: cs.subject.id,
+      courseSubjectId: cs.id,
+      code: cs.subject.code,
+      name: cs.subject.name,
+      description: cs.subject.description ?? null,
+      position: cs.position ?? idx + 1,
+      isActive: cs.isActive ?? true,
+      chaptersCount: cs.chapters?.length ?? cs._count?.chapters ?? 0,
+    }));
 }
 
 export function buildInitialChaptersMap(
@@ -44,15 +89,24 @@ export function buildInitialChaptersMap(
   const initialMap: Record<string, CurriculumChapter[]> = {};
   course.courseSubjects.forEach((cs) => {
     const subjectId = cs.subject.id;
-    const rawChapters = cs.chapters || [];
+    const rawChapters = [...(cs.chapters || [])].sort(
+      (a, b) => (a.position ?? 9999) - (b.position ?? 9999),
+    );
     initialMap[subjectId] = rawChapters.map((ch, idx) => ({
-      id: ch.id || `ch-${subjectId}-${idx + 1}`,
+      id: ch.id,
       title: ch.title,
-      description: ch.description || null,
+      description: ch.description ?? null,
       position: ch.position ?? idx + 1,
       isActive: ch.isActive ?? true,
       courseSubjectId: cs.id,
-      topics: generateDefaultTopicsForChapter(ch.title, idx),
+      topics: [...(ch.topics || [])]
+        .sort((a, b) => (a.position ?? 9999) - (b.position ?? 9999))
+        .map((topic, topicIdx) => ({
+          id: topic.id,
+          title: topic.title,
+          position: topic.position ?? topicIdx + 1,
+          isCovered: topic.isCovered ?? true,
+        })),
     }));
   });
   return initialMap;
@@ -68,11 +122,9 @@ export function syncSubjectChapterCounts(
   }));
 }
 
-export function reorderItemsWithPosition<T extends { id: string; position: number }>(
-  items: T[],
-  itemId: string,
-  direction: "up" | "down",
-): T[] {
+export function reorderItemsWithPosition<
+  T extends { id: string; position: number },
+>(items: T[], itemId: string, direction: "up" | "down"): T[] {
   const index = items.findIndex((item) => item.id === itemId);
   if (index === -1) return items;
   const targetIndex = direction === "up" ? index - 1 : index + 1;

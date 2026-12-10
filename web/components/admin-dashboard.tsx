@@ -143,6 +143,7 @@ export function AdminSectionView({
         courses={courses}
         onCreate={createCourse}
         onToggle={toggleCourse}
+        onRefresh={() => loadAll(true)}
       />
     );
   }

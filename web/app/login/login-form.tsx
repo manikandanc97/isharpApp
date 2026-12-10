@@ -2,7 +2,7 @@
 
 import { ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { AuthLoginForm } from "@/components/shared/auth/auth-login-form";
@@ -29,6 +29,10 @@ export function LoginForm({
   initialExpiredNotice?: string;
 }) {
   const router = useRouter();
+  const formId = useId();
+  const emailId = `${formId}-email`;
+  const passwordId = `${formId}-password`;
+  const headingId = `${formId}-heading`;
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -155,7 +159,7 @@ export function LoginForm({
 
   return (
     <AuthLoginForm
-      headingId="login-heading"
+      headingId={headingId}
       heading="Welcome back"
       subtitle="Sign in to access your DPPs, test telemetry & lecture notes."
       topBadge={
@@ -170,7 +174,7 @@ export function LoginForm({
           title="System Operational"
         />
       }
-      emailId="identifier"
+      emailId={emailId}
       emailLabel="Email address"
       emailPlaceholder="you@example.com"
       email={identifier}
@@ -184,7 +188,7 @@ export function LoginForm({
       onEmailBlurInvalid={(message) =>
         setErrors((current) => ({ ...current, identifier: message }))
       }
-      passwordId="password"
+      passwordId={passwordId}
       passwordLabel="Password"
       passwordPlaceholder="Enter your LMS password"
       password={password}

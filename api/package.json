@@ -29,7 +29,7 @@
     "db:verify:test": "tsx scripts/verify-isolated-db.ts",
     "test:fixtures:provision": "tsx scripts/test-fixtures/provision-test-accounts.ts",
     "test:fixtures:cleanup": "tsx scripts/test-fixtures/cleanup-test-accounts.ts",
-    "prisma:migrate:test": "tsx scripts/run-test-env.ts prisma migrate deploy",
+    "prisma:migrate:test": "tsx scripts/run-test-env.ts --verify-db prisma migrate deploy",
     "backfill-fingerprints": "tsx scripts/backfill-fingerprints.ts",
     "setup-initial-admins": "tsx scripts/setup-initial-admins.ts",
     "ensure-admin-account": "tsx scripts/ensure-admin-account.ts"

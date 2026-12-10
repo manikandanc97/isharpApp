@@ -196,7 +196,14 @@ export default function LoginPage() {
 
           {/* Right Column: Refined LoginForm */}
           <div className="flex w-full min-w-0 flex-col items-center lg:col-span-6 lg:items-end xl:col-span-5">
-            <Suspense fallback={<LoginForm />}>
+            <Suspense
+              fallback={
+                <div
+                  aria-hidden="true"
+                  className="h-96 w-full max-w-sm sm:max-w-md animate-pulse rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card"
+                />
+              }
+            >
               <ServerNoticeLoginForm />
             </Suspense>
           </div>

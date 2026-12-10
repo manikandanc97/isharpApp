@@ -134,17 +134,28 @@ export type StudentDirectoryEntry =
       student: InternalStudent;
     };
 
+export type CourseChapterTopic = {
+  id: string;
+  chapterId?: string;
+  title: string;
+  position: number;
+  isCovered: boolean;
+};
+
 export type CourseChapter = {
   id: string;
   title: string;
   description?: string | null;
   position?: number;
   isActive?: boolean;
+  topics?: CourseChapterTopic[];
 };
 
 export type CourseSubject = {
   id: string;
-  subject: { id: string; code: string; name: string; description?: string | null };
+  position?: number;
+  isActive?: boolean;
+  subject: { id: string; code: string; name: string; description?: string | null; isActive?: boolean };
   chapters?: CourseChapter[];
   _count: { chapters: number };
 };
