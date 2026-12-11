@@ -123,7 +123,8 @@ export function isAllowedIpAddress(rawIp: string): boolean {
     host === '::1' ||
     host === '0:0:0:0:0:0:0:0' ||
     host === '0:0:0:0:0:0:0:1' ||
-    host.startsWith('fe80:') ||
+    /^fe[89ab][0-9a-f]:/.test(host) ||
+    /^ff[0-9a-f]{2}:/.test(host) ||
     host.startsWith('fc') ||
     host.startsWith('fd')
   ) {

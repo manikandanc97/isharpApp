@@ -77,7 +77,7 @@ export function ExamResultReviewList({
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-full bg-slate-100 p-1 text-2xs font-semibold">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-100 p-1 text-2xs font-semibold sm:rounded-full">
           {(
             [
               ["ALL", `All (${result.review?.length})`, "bg-white text-slate-900"],
@@ -233,6 +233,13 @@ export function ExamResultReviewList({
                                 {opt.textEn}
                               </span>
                             )}
+                            {opt.imageUrl && (
+                              <QuestionDiagram
+                                src={opt.imageUrl}
+                                alt={`Option ${displayLabel} diagram`}
+                                className="mt-1.5 max-h-36 rounded-md border border-slate-200 bg-white object-contain p-1"
+                              />
+                            )}
                           </div>
                           {isCanonicalCorrect && (
                             <span className="rounded bg-emerald-600 px-1.5 py-0.2 font-mono text-3xs font-bold text-white">
@@ -249,7 +256,7 @@ export function ExamResultReviewList({
                     })}
                   </div>
 
-                  {(item.solutionEn || item.solutionTa) && (
+                  {(item.solutionEn || item.solutionTa || item.solutionImageUrl) && (
                     <div className="mt-3 space-y-1 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs text-indigo-950">
                       <p className="flex items-center gap-1.5 font-bold text-brand-blue">
                         <BookOpen className="size-3.5" />
@@ -270,6 +277,13 @@ export function ExamResultReviewList({
                         >
                           {item.solutionEn}
                         </p>
+                      )}
+                      {item.solutionImageUrl && (
+                        <QuestionDiagram
+                          src={item.solutionImageUrl}
+                          alt="Solution diagram"
+                          className="mt-2 max-h-52 rounded-lg border border-indigo-200 bg-white object-contain p-1"
+                        />
                       )}
                     </div>
                   )}

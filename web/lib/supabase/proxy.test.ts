@@ -1,6 +1,18 @@
 import type { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 
+const getUserMock = vi.fn();
+const getSessionMock = vi.fn();
+
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: () => ({
+    auth: {
+      getUser: getUserMock,
+      getSession: getSessionMock,
+    },
+  }),
+}));
+
 vi.mock('./config', () => ({
   isSupabaseConfigured: () => true,
 }));
@@ -10,7 +22,13 @@ vi.mock('../auth-redirect-cookies', () => ({
 }));
 
 vi.mock('./session-config', () => ({
-  authCookieOptions: { maxAge: 86400, sameSite: 'lax', secure: false, path: '/' },
+  authCookieOptions: {
+    httpOnly: true,
+    maxAge: 86400,
+    sameSite: 'lax',
+    secure: false,
+    path: '/',
+  },
   isSecureCookieContext: () => false,
 }));
 
@@ -18,6 +36,7 @@ import {
   getAuthTokenCookies,
   isTransientSupabaseError,
   shouldRefreshSession,
+  updateSupabaseSession,
 } from './proxy';
 
 function makeRequest(cookies: Array<{ name: string; value: string }>) {
@@ -90,5 +109,37 @@ describe('supabase proxy helpers', () => {
       false,
     );
     expect(isTransientSupabaseError(null)).toBe(false);
+  });
+
+  it('never trusts unverified cookie expires_at on protected routes and rejects forged cookies', async () => {
+    const farFutureExpiresAt = Math.floor(Date.now() / 1000) + 999999;
+    const forgedPayload = JSON.stringify({
+      access_token: 'forged.jwt.token',
+      expires_at: farFutureExpiresAt,
+    });
+
+    getUserMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: { status: 401, message: 'invalid JWT' },
+    });
+
+    const request = {
+      nextUrl: {
+        pathname: '/admin/courses',
+        search: '',
+        clone() {
+          return new URL('http://localhost:3000/admin/courses');
+        },
+      },
+      cookies: {
+        getAll: () => [{ name: 'sb-proj-auth-token', value: forgedPayload }],
+        set: vi.fn(),
+      },
+    } as unknown as NextRequest;
+
+    const response = await updateSupabaseSession(request);
+    expect(getUserMock).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3000/administration');
   });
 });

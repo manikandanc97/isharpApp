@@ -23,7 +23,9 @@ import { AuditLogService } from '../audit-logs/audit-log.service.js';
 import { AUDIT_ACTIONS, AUDIT_MODULES } from '../audit-logs/audit-log.types.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
+import { RateLimit, RateLimitGuard } from '../common/guards/rate-limit.guard.js';
 import {
+  assertInt,
   optionalUuid,
   parsePaginationQuery,
 } from '../common/utils/request-validation.util.js';
@@ -119,12 +121,18 @@ export class QuestionBankController {
     });
     return result;
   }
-  @Post('questions/import/preflight') importPreflight(@Body() body: unknown) {
+  @Post('questions/import/preflight')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(15, 60_000)
+  importPreflight(@Body() body: unknown) {
     return this.bank.importPreflight(body);
   }
   @Post('questions/backfill-fingerprints')
   backfillFingerprints(@Query('batchSize') batchSize?: string) {
-    const size = batchSize ? parseInt(batchSize, 10) : 100;
+    const size =
+      batchSize !== undefined && batchSize !== ''
+        ? assertInt(Number(batchSize), 'batchSize', 1, 500)
+        : 100;
     return this.bank.backfillFingerprints(size);
   }
   @Delete('questions/:id')
@@ -177,6 +185,8 @@ export class QuestionBankController {
     return result;
   }
   @Post('question-media')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(30, 60_000)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024, files: 1 },

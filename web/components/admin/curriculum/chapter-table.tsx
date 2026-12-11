@@ -24,26 +24,27 @@ const TopicManagementDialog = dynamic(
 interface ChapterTableProps {
   subject: CurriculumSubject | null;
   chapters: CurriculumChapter[];
-  onAddChapter: (subjectId: string, data: ChapterFormData) => void;
-  onEditChapter: (chapterId: string, data: Partial<ChapterFormData>) => void;
-  onToggleActive: (chapterId: string) => void;
-  onReorder: (chapterId: string, direction: "up" | "down") => void;
-  onDeleteChapter: (chapterId: string) => void;
+  onAddChapter: (subjectId: string, data: ChapterFormData) => Promise<void> | void;
+  onEditChapter: (chapterId: string, data: Partial<ChapterFormData>) => Promise<void> | void;
+  onToggleActive: (chapterId: string) => Promise<void> | void;
+  onReorder: (chapterId: string, direction: "up" | "down") => Promise<void> | void;
+  onDeleteChapter: (chapterId: string) => Promise<void> | void;
+  topicsPersistenceBlocked?: boolean;
   onAddTopic: (
     chapterId: string,
-    data: { title: string; position?: number },
-  ) => void;
+    data: { title: string; position?: number; isCovered?: boolean },
+  ) => Promise<void> | void;
   onEditTopic: (
     chapterId: string,
     topicId: string,
-    data: { title?: string },
-  ) => void;
-  onDeleteTopic: (chapterId: string, topicId: string) => void;
+    data: { title?: string; isCovered?: boolean },
+  ) => Promise<void> | void;
+  onDeleteTopic: (chapterId: string, topicId: string) => Promise<void> | void;
   onReorderTopic: (
     chapterId: string,
     topicId: string,
     direction: "up" | "down",
-  ) => void;
+  ) => Promise<void> | void;
 }
 
 export function ChapterTable({
@@ -54,6 +55,7 @@ export function ChapterTable({
   onToggleActive,
   onReorder,
   onDeleteChapter,
+  topicsPersistenceBlocked = false,
   onAddTopic,
   onEditTopic,
   onDeleteTopic,
@@ -261,7 +263,7 @@ export function ChapterTable({
         chapter={editingChapter}
         subjectName={subject.name}
         onSave={(data) => {
-          if (editingChapter) onEditChapter(editingChapter.id, data);
+          if (editingChapter) return onEditChapter(editingChapter.id, data);
         }}
       />
 
@@ -277,6 +279,7 @@ export function ChapterTable({
         onClose={() => setActiveTopicChapter(null)}
         chapter={currentTopicChapter}
         subjectName={subject.name}
+        topicsPersistenceBlocked={topicsPersistenceBlocked}
         onAddTopic={onAddTopic}
         onEditTopic={onEditTopic}
         onDeleteTopic={onDeleteTopic}

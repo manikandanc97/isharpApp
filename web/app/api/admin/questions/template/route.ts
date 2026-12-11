@@ -2,10 +2,11 @@ import ExcelJS from 'exceljs';
 import type { NextRequest } from 'next/server';
 import '@/lib/excel-patch';
 import { TEMPLATE_HEADERS } from '@/lib/question-import';
-import { getRequestAccessToken } from '@/lib/server-access-token';
+import { requireQuestionBankAdminToken } from '@/lib/server-access-token';
 
 export async function GET(request: NextRequest) {
-  if (!await getRequestAccessToken(request)) return Response.json({ message: 'Authentication is required' }, { status: 401 });
+  const auth = await requireQuestionBankAdminToken(request);
+  if (!auth.ok) return auth.response;
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Questions');
   sheet.addRow([...TEMPLATE_HEADERS]);

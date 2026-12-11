@@ -96,12 +96,22 @@ describe('Phase 2 Architecture, Validation, Error Filter & Env Consistency', () 
       }),
     ).toThrow(/DEMO_OTP_SECRET/);
 
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://user:pass@host:5432/db',
+        SUPABASE_URL: 'https://proj.supabase.co',
+        DEMO_OTP_SECRET: 'strong-production-secret-key',
+      }),
+    ).toThrow(/INTERNAL_AUTH_AUDIT_SECRET/);
+
     expect(
       validateEnv({
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://user:pass@host:5432/db',
         SUPABASE_URL: 'https://proj.supabase.co',
         DEMO_OTP_SECRET: 'strong-production-secret-key',
+        INTERNAL_AUTH_AUDIT_SECRET: 'strong-internal-auth-audit-secret-32chars',
       }),
     ).toBeDefined();
   });

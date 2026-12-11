@@ -55,7 +55,7 @@ export function ExamHeader({
       <div className="flex items-center gap-3 min-w-0">
         <div className="relative h-7 w-24 shrink-0 sm:h-8 sm:w-28">
           <Image
-            src="/isharp-logo.png"
+            src="/Isharp-Logo.webp"
             alt="I-Sharp Academy"
             fill
             className="object-contain object-left"

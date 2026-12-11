@@ -1,5 +1,6 @@
 import { QuestionDifficulty, QuestionType } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { buildQuestionMediaProxyUrl } from '../question-bank/question-media-path.util.js';
 import type { SelectedQuestionSummary } from './question-selection.engine.js';
 
 function mapQuestionRowToSummary(q: {
@@ -43,10 +44,16 @@ function mapQuestionRowToSummary(q: {
     difficulty: q.difficulty,
     textEn: q.textEn,
     textTa: q.textTa,
-    questionImageUrl: q.questionImageUrl,
+    questionImageUrl: buildQuestionMediaProxyUrl(q.questionImageUrl, {
+      scope: 'admin',
+      questionId: q.id,
+    }),
     solutionEn: q.solutionEn,
     solutionTa: q.solutionTa,
-    solutionImageUrl: q.solutionImageUrl,
+    solutionImageUrl: buildQuestionMediaProxyUrl(q.solutionImageUrl, {
+      scope: 'admin',
+      questionId: q.id,
+    }),
     correctMarks: q.correctMarks,
     negativeMarks: q.negativeMarks,
     options: q.options.map((o) => ({
@@ -54,7 +61,10 @@ function mapQuestionRowToSummary(q: {
       label: o.label,
       textEn: o.textEn,
       textTa: o.textTa,
-      imageUrl: o.imageUrl,
+      imageUrl: buildQuestionMediaProxyUrl(o.imageUrl, {
+        scope: 'admin',
+        questionId: q.id,
+      }),
       isCorrect: o.isCorrect,
       position: o.position,
     })),

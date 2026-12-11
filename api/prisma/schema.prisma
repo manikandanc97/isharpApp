@@ -33,6 +33,7 @@ model UserProfile {
   answerKeyAudits            AnswerKeyAudit[]              @relation("AnswerKeyAuditActor")
   studentAccessAudits        StudentAccessAudit[]          @relation("StudentAccessAuditActor")
   studentIdChanges           StudentIdHistory[]            @relation("StudentIdHistoryActor")
+  dppStates                  StudentDppState[]             @relation("StudentDppStates")
 
   @@map("user_profiles")
 }
@@ -256,9 +257,26 @@ model Chapter {
   courseSubject  CourseSubject   @relation(fields: [courseSubjectId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   questions      Question[]
   testBlueprints TestBlueprint[]
+  topics         ChapterTopic[]
 
   @@unique([courseSubjectId, position], map: "chapters_course_subject_id_position_key")
   @@map("chapters")
+}
+
+model ChapterTopic {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chapterId String   @map("chapter_id") @db.Uuid
+  title     String   @db.VarChar(200)
+  position  Int      @db.SmallInt
+  isCovered Boolean  @default(true) @map("is_covered")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([chapterId, position], map: "chapter_topics_chapter_id_position_key")
+  @@index([chapterId], map: "chapter_topics_chapter_id_idx")
+  @@map("chapter_topics")
 }
 
 enum QuestionType {
@@ -322,6 +340,7 @@ model Question {
   demoAttemptQuestions DemoAttemptQuestion[]
   demoVisitorExposures DemoVisitorQuestionExposure[]
   demoGlobalStat      DemoQuestionGlobalStat?
+  dppStates           StudentDppState[]             @relation("QuestionDppStates")
 
   @@index([courseSubjectId, chapterId], map: "questions_course_subject_chapter_idx")
   @@index([chapterId], map: "questions_chapter_id_idx")
@@ -1154,4 +1173,34 @@ model AdminAuditLog {
   @@index([targetEntityType, targetEntityId], map: "admin_audit_logs_target_idx")
   @@index([createdAt], map: "admin_audit_logs_created_idx")
   @@map("admin_audit_logs")
+}
+
+model StudentDppState {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentProfileId String    @map("student_profile_id") @db.Uuid
+  questionId       String    @map("question_id") @db.Uuid
+  isPracticed      Boolean   @default(false) @map("is_practiced")
+  practicedAt      DateTime? @map("practiced_at") @db.Timestamptz(3)
+  isBookmarked     Boolean   @default(false) @map("is_bookmarked")
+  bookmarkedAt     DateTime? @map("bookmarked_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  studentProfile UserProfile @relation("StudentDppStates", fields: [studentProfileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  question       Question    @relation("QuestionDppStates", fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([studentProfileId, questionId], map: "student_dpp_states_student_question_key")
+  @@index([studentProfileId, isPracticed], map: "student_dpp_states_student_practiced_idx")
+  @@index([studentProfileId, isBookmarked], map: "student_dpp_states_student_bookmarked_idx")
+  @@index([questionId], map: "student_dpp_states_question_id_idx")
+  @@map("student_dpp_states")
+}
+
+model RateLimitBucket {
+  key     String   @id @db.VarChar(180)
+  count   Int      @default(1)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(3)
+
+  @@index([resetAt], map: "rate_limit_buckets_reset_at_idx")
+  @@map("rate_limit_buckets")
 }

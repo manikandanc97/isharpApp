@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildInitialChaptersMap } from "./curriculum-mutations";
 import { generateDefaultTopicsForChapter } from "./topic-catalog";
 import type { Course } from "../admin-types";
 
@@ -100,5 +101,36 @@ describe("Curriculum Data Model Integrity", () => {
     expect(renumbered[1].position).toBe(2);
     expect(renumbered[2].title).toBe("Kinematics");
     expect(renumbered[2].position).toBe(3);
+  });
+
+  it("maps and sorts persisted chapter topics from course payload", () => {
+    const courseWithTopics: Course = {
+      ...mockCourse,
+      courseSubjects: [
+        {
+          id: "cs-physics",
+          subject: { id: "subj-phy", code: "PHYSICS", name: "Physics" },
+          chapters: [
+            {
+              id: "ch-1",
+              title: "Physical World",
+              position: 1,
+              isActive: true,
+              topics: [
+                { id: "t-2", title: "Second Topic", position: 2, isCovered: false },
+                { id: "t-1", title: "First Topic", position: 1, isCovered: true },
+              ],
+            },
+          ],
+          _count: { chapters: 1 },
+        },
+      ],
+    };
+
+    const map = buildInitialChaptersMap(courseWithTopics);
+    expect(map["subj-phy"][0].topics).toEqual([
+      { id: "t-1", title: "First Topic", position: 1, isCovered: true },
+      { id: "t-2", title: "Second Topic", position: 2, isCovered: false },
+    ]);
   });
 });

@@ -75,11 +75,12 @@ export class DemoTestConfigurationService {
         assessmentQuestions: {
           none: {
             assessmentTest: {
-              isActive: true,
               isCancelled: false,
               OR: [
+                { isActive: false },
                 { scheduledAt: { gt: now } },
                 { availableUntil: { gt: now } },
+                { testSeries: { isActive: false } },
               ],
             },
           },

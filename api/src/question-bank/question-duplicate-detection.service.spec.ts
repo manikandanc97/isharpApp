@@ -552,7 +552,7 @@ describe('QuestionDuplicateDetectionService & Normalization', () => {
       try {
         expect(await service.resolveImageHash('http://127.0.0.1/secret.png')).toBeNull();
         expect(await service.resolveImageHash('http://169.254.169.254/latest/meta-data/')).toBeNull();
-        expect(await service.resolveImageHash('http://localhost:3001/admin.png')).toBeNull();
+        expect(await service.resolveImageHash('http://localhost:4001/admin.png')).toBeNull();
         expect(await service.resolveImageHash('http://10.0.0.5/internal.png')).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
       } finally {

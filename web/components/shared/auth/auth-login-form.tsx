@@ -1,12 +1,19 @@
 "use client";
 
-import type { FormEvent, ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AlertCircle, LoaderCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 import { isValidEmail } from "@/lib/validation";
 
+const emptySubscribe = () => () => {};
 const inputBaseStyle =
   "h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs sm:text-sm font-normal text-slate-900 shadow-2xs transition-colors outline-hidden placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-blue focus:ring-3 focus:ring-brand-blue/15 aria-invalid:border-rose-500 aria-invalid:ring-3 aria-invalid:ring-rose-500/15 disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -73,6 +80,27 @@ export function AuthLoginForm({
   statusMessage,
   footer,
 }: AuthLoginFormProps) {
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+
+  useEffect(() => {
+    const domEmail = emailInputRef.current?.value ?? "";
+    if (domEmail && domEmail !== email) {
+      onEmailChange(domEmail);
+    }
+    const domPassword = passwordInputRef.current?.value ?? "";
+    if (domPassword && domPassword !== password) {
+      onPasswordChange(domPassword);
+    }
+    // Sync any pre-hydration user input or browser autofill once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <section
       aria-labelledby={headingId}
@@ -100,20 +128,23 @@ export function AuthLoginForm({
           </label>
           <div className="relative">
             <input
+              ref={emailInputRef}
               id={emailId}
-              name={emailId}
+              name="email"
               type="email"
               inputMode="email"
               autoComplete="username"
+              spellCheck={false}
+              required
               placeholder={emailPlaceholder}
-              value={email}
+              defaultValue={email}
               disabled={isSubmitting}
               aria-invalid={Boolean(emailError)}
               aria-describedby={emailError ? `${emailId}-error` : undefined}
               className={cn(inputBaseStyle, "pl-9")}
               onChange={(event) => onEmailChange(event.target.value)}
-              onBlur={() => {
-                const trimmed = email.trim();
+              onBlur={(event) => {
+                const trimmed = event.target.value.trim();
                 if (trimmed && !isValidEmail(trimmed)) {
                   onEmailBlurInvalid("Enter a valid email address.");
                 }
@@ -144,11 +175,13 @@ export function AuthLoginForm({
             {passwordLabel}
           </label>
           <PasswordInput
+            ref={passwordInputRef}
             id={passwordId}
-            name={passwordId}
+            name="password"
             autoComplete="current-password"
+            required
             placeholder={passwordPlaceholder}
-            value={password}
+            defaultValue={password}
             disabled={isSubmitting}
             aria-invalid={Boolean(passwordError)}
             aria-describedby={passwordError ? `${passwordId}-error` : undefined}
@@ -213,7 +246,7 @@ export function AuthLoginForm({
 
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={!isHydrated || isSubmitting}
           className="mt-1 h-10.5 w-full cursor-pointer rounded-full bg-brand-red hover:bg-brand-red-hover text-xs sm:text-sm font-semibold text-white shadow-primary transition hover:shadow-md active:scale-95 disabled:opacity-60"
         >
           {isSubmitting ? (

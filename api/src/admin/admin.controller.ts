@@ -192,6 +192,191 @@ export class AdminController {
     );
   }
 
+  @Post('courses/:courseId/subjects')
+  createCourseSubject(
+    @Req() request: AuthenticatedRequest,
+    @Param('courseId', new ParseUUIDPipe({ version: '4' })) courseId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.createCourseSubject(
+      request.user,
+      courseId,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Patch('courses/:courseId/subjects/reorder')
+  reorderCourseSubjects(
+    @Req() request: AuthenticatedRequest,
+    @Param('courseId', new ParseUUIDPipe({ version: '4' })) courseId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.reorderCourseSubjects(
+      request.user,
+      courseId,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Patch('course-subjects/:id')
+  updateCourseSubject(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateCourseSubject(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Delete('course-subjects/:id')
+  deleteCourseSubject(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    return this.admin.deleteCourseSubject(
+      request.user,
+      id,
+      auditContext(request),
+    );
+  }
+
+  @Patch('subjects/:id')
+  updateGlobalSubject(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateGlobalSubject(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Post('course-subjects/:courseSubjectId/chapters')
+  createChapter(
+    @Req() request: AuthenticatedRequest,
+    @Param('courseSubjectId', new ParseUUIDPipe({ version: '4' }))
+    courseSubjectId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.createChapter(
+      request.user,
+      courseSubjectId,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Patch('course-subjects/:courseSubjectId/chapters/reorder')
+  reorderChapters(
+    @Req() request: AuthenticatedRequest,
+    @Param('courseSubjectId', new ParseUUIDPipe({ version: '4' }))
+    courseSubjectId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.reorderChapters(
+      request.user,
+      courseSubjectId,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Patch('chapters/:id')
+  updateChapter(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateChapter(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Delete('chapters/:id')
+  deleteChapter(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    return this.admin.deleteChapter(
+      request.user,
+      id,
+      auditContext(request),
+    );
+  }
+
+  @Get('chapters/:chapterId/topics')
+  listChapterTopics(
+    @Param('chapterId', new ParseUUIDPipe({ version: '4' })) chapterId: string,
+  ) {
+    return this.admin.listChapterTopics(chapterId);
+  }
+
+  @Post('chapters/:chapterId/topics')
+  createTopic(
+    @Req() request: AuthenticatedRequest,
+    @Param('chapterId', new ParseUUIDPipe({ version: '4' })) chapterId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.createTopic(
+      request.user,
+      chapterId,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Patch('chapters/:chapterId/topics/reorder')
+  reorderTopics(
+    @Req() request: AuthenticatedRequest,
+    @Param('chapterId', new ParseUUIDPipe({ version: '4' })) chapterId: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.reorderTopics(
+      request.user,
+      chapterId,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Patch('topics/:id')
+  updateTopic(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.admin.updateTopic(
+      request.user,
+      id,
+      body,
+      auditContext(request),
+    );
+  }
+
+  @Delete('topics/:id')
+  deleteTopic(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    return this.admin.deleteTopic(
+      request.user,
+      id,
+      auditContext(request),
+    );
+  }
+
   @Get('results')
   results(@Query('page') page?: string, @Query('limit') limit?: string) {
     const pagination =

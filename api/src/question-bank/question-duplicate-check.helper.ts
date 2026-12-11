@@ -20,6 +20,7 @@ export interface DatabaseDuplicateCheckParams {
   }>;
   optionImageHashes: Array<string | null>;
   fingerprints: QuestionFingerprints;
+  skipFingerprintsAndExternalId?: boolean;
 }
 
 export async function checkDatabaseQuestionDuplicates(
@@ -37,44 +38,47 @@ export async function checkDatabaseQuestionDuplicates(
     options,
     optionImageHashes,
     fingerprints,
+    skipFingerprintsAndExternalId,
   } = params;
 
-  const exactMatch = await tx.question.findFirst({
-    where: { contentFingerprint: fingerprints.contentFingerprint },
-  });
-  if (exactMatch) {
-    return {
-      isSkipped: true as const,
-      id: exactMatch.id,
-      externalId: exactMatch.externalId,
-      status: 'skipped' as const,
-      duplicateCategory: 'database' as const,
-      duplicateType: 'exact' as const,
-      matchedQuestionId: exactMatch.id,
-      matchedExternalId: exactMatch.externalId,
-      reason: `Duplicate of database question ${exactMatch.externalId || exactMatch.id} (exact match)`,
-    };
-  }
-
-  if (
-    !fingerprints.hasAmbiguousOptions &&
-    fingerprints.equivalentFingerprint
-  ) {
-    const equivMatch = await tx.question.findFirst({
-      where: { equivalentFingerprint: fingerprints.equivalentFingerprint },
+  if (!skipFingerprintsAndExternalId) {
+    const exactMatch = await tx.question.findFirst({
+      where: { contentFingerprint: fingerprints.contentFingerprint },
     });
-    if (equivMatch) {
+    if (exactMatch) {
       return {
         isSkipped: true as const,
-        id: equivMatch.id,
-        externalId: equivMatch.externalId,
+        id: exactMatch.id,
+        externalId: exactMatch.externalId,
         status: 'skipped' as const,
         duplicateCategory: 'database' as const,
-        duplicateType: 'equivalent' as const,
-        matchedQuestionId: equivMatch.id,
-        matchedExternalId: equivMatch.externalId,
-        reason: `Duplicate of database question ${equivMatch.externalId || equivMatch.id} (equivalent match)`,
+        duplicateType: 'exact' as const,
+        matchedQuestionId: exactMatch.id,
+        matchedExternalId: exactMatch.externalId,
+        reason: `Duplicate of database question ${exactMatch.externalId || exactMatch.id} (exact match)`,
       };
+    }
+
+    if (
+      !fingerprints.hasAmbiguousOptions &&
+      fingerprints.equivalentFingerprint
+    ) {
+      const equivMatch = await tx.question.findFirst({
+        where: { equivalentFingerprint: fingerprints.equivalentFingerprint },
+      });
+      if (equivMatch) {
+        return {
+          isSkipped: true as const,
+          id: equivMatch.id,
+          externalId: equivMatch.externalId,
+          status: 'skipped' as const,
+          duplicateCategory: 'database' as const,
+          duplicateType: 'equivalent' as const,
+          matchedQuestionId: equivMatch.id,
+          matchedExternalId: equivMatch.externalId,
+          reason: `Duplicate of database question ${equivMatch.externalId || equivMatch.id} (equivalent match)`,
+        };
+      }
     }
   }
 
@@ -142,21 +146,23 @@ export async function checkDatabaseQuestionDuplicates(
     }
   }
 
-  const externalMatch = await tx.question.findFirst({
-    where: { externalId: { equals: externalId, mode: 'insensitive' } },
-  });
-  if (externalMatch) {
-    return {
-      isSkipped: true as const,
-      id: externalMatch.id,
-      externalId: externalMatch.externalId,
-      status: 'failed' as const,
-      duplicateCategory: 'database' as const,
-      duplicateType: 'id_conflict' as const,
-      matchedQuestionId: externalMatch.id,
-      matchedExternalId: externalMatch.externalId,
-      reason: `Conflict: External ID "${externalId}" already exists with different question content`,
-    };
+  if (!skipFingerprintsAndExternalId) {
+    const externalMatch = await tx.question.findFirst({
+      where: { externalId: { equals: externalId, mode: 'insensitive' } },
+    });
+    if (externalMatch) {
+      return {
+        isSkipped: true as const,
+        id: externalMatch.id,
+        externalId: externalMatch.externalId,
+        status: 'failed' as const,
+        duplicateCategory: 'database' as const,
+        duplicateType: 'id_conflict' as const,
+        matchedQuestionId: externalMatch.id,
+        matchedExternalId: externalMatch.externalId,
+        reason: `Conflict: External ID "${externalId}" already exists with different question content`,
+      };
+    }
   }
 
   return null;
@@ -167,7 +173,7 @@ export async function resolveOrCreateChapterId(
   courseSubject: { id: string; chapters: Array<{ id: string; title: string }> },
   chapterTitle: string | null,
   initialChapterId: string | null,
-  cacheChapters?: boolean,
+  _cacheChapters?: boolean,
 ): Promise<{ chapterId: string | null; createdChapter: string | null }> {
   if (!chapterTitle || initialChapterId) {
     return { chapterId: initialChapterId, createdChapter: null };
@@ -194,8 +200,5 @@ export async function resolveOrCreateChapterId(
       position: (highestPosition._max.position ?? 0) + 1,
     },
   });
-  if (cacheChapters) {
-    courseSubject.chapters.push(created as never);
-  }
   return { chapterId: created.id, createdChapter: created.title };
 }

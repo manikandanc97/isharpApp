@@ -1,5 +1,6 @@
 import { downloadBlob } from "@/lib/download";
 import type { ResultsOverview } from "@/lib/results-store";
+import { sanitizeSpreadsheetText } from "@/lib/spreadsheet-sanitize";
 
 export async function exportResultsLeaderboardToExcel(
   data: ResultsOverview,
@@ -29,10 +30,10 @@ export async function exportResultsLeaderboardToExcel(
   data.leaderboard.forEach((row) => {
     ws.addRow([
       row.rank,
-      row.studentId,
-      row.studentName,
-      row.category,
-      row.testName,
+      sanitizeSpreadsheetText(row.studentId),
+      sanitizeSpreadsheetText(row.studentName),
+      sanitizeSpreadsheetText(row.category),
+      sanitizeSpreadsheetText(row.testName),
       row.score,
       row.totalMarks,
       `${row.percentage}%`,
@@ -41,7 +42,7 @@ export async function exportResultsLeaderboardToExcel(
       row.physicsScore,
       row.chemistryScore,
       row.biologyScore,
-      row.submittedAt,
+      sanitizeSpreadsheetText(row.submittedAt),
     ]);
   });
 

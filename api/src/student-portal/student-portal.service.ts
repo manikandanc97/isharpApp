@@ -12,7 +12,7 @@ export class StudentPortalService {
   private readonly testQuery: StudentTestQueryService;
 
   constructor(
-    private readonly prisma: PrismaService,
+    prisma: PrismaService,
     @Optional() dashboard?: StudentDashboardService,
     @Optional() testQuery?: StudentTestQueryService,
   ) {

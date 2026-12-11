@@ -1,4 +1,5 @@
 import { resolveSnapshotOrLegacy } from '../../common/utils/question-snapshot.util.js';
+import { buildQuestionMediaProxyUrl } from '../../question-bank/question-media-path.util.js';
 import type { ShuffledOptionMapping } from '../demo-test.types.js';
 
 export interface DemoAttemptQuestionRecord {
@@ -97,6 +98,13 @@ export function buildDemoClientAttemptPayload(
       }
     >(sourceOptions.map((o) => [o.id, o]));
 
+    const demoQId = snap?.questionId ?? q.id;
+    const demoMediaCtx = {
+      scope: isFinished ? ('demo-result' as const) : ('demo' as const),
+      attemptId: attempt.id,
+      questionId: demoQId,
+    };
+
     const orderedOptions = mappings
       .map((m) => {
         const opt = optionById.get(m.canonicalOptionId);
@@ -106,7 +114,7 @@ export function buildDemoClientAttemptPayload(
           label: m.displayedLabel,
           textEn: opt.textEn ?? '',
           textTa: opt.textTa,
-          imageUrl: opt.imageUrl,
+          imageUrl: buildQuestionMediaProxyUrl(opt.imageUrl, demoMediaCtx),
           position: m.shuffledPosition,
           ...(isFinished ? { isCorrect: opt.isCorrect } : {}),
         };
@@ -114,7 +122,7 @@ export function buildDemoClientAttemptPayload(
       .filter((o): o is NonNullable<typeof o> => o !== null);
 
     return {
-      id: snap?.questionId ?? q.id,
+      id: demoQId,
       externalId: snap?.externalId ?? q.externalId,
       type: snap?.type ?? q.type,
       subject: subjName,
@@ -123,7 +131,10 @@ export function buildDemoClientAttemptPayload(
       difficulty: snap?.difficulty ?? q.difficulty,
       textEn: (snap ? snap.textEn : q.textEn) ?? '',
       textTa: snap ? snap.textTa : q.textTa,
-      questionImageUrl: snap ? snap.questionImageUrl : q.questionImageUrl,
+      questionImageUrl: buildQuestionMediaProxyUrl(
+        snap ? snap.questionImageUrl : q.questionImageUrl,
+        demoMediaCtx,
+      ),
       correctMarks: snap?.correctMarks ?? aq.correctMarks,
       negativeMarks: snap?.negativeMarks ?? aq.negativeMarks,
       options: orderedOptions,
@@ -138,7 +149,10 @@ export function buildDemoClientAttemptPayload(
         ? {
             solutionEn: snap ? snap.solutionEn : q.solutionEn,
             solutionTa: snap ? snap.solutionTa : q.solutionTa,
-            solutionImageUrl: snap ? snap.solutionImageUrl : q.solutionImageUrl,
+            solutionImageUrl: buildQuestionMediaProxyUrl(
+              snap ? snap.solutionImageUrl : q.solutionImageUrl,
+              demoMediaCtx,
+            ),
             correctNumericalAnswer: snap ? snap.numericalAnswer : q.numericalAnswer,
             isCorrect: aq.isCorrect,
             marksAwarded: aq.marksAwarded,

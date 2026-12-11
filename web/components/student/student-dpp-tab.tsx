@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  readUiPreference,
+  writeUiPreference,
+} from "@/lib/browser-storage-allowlist";
 import type { LanguageMode, StudentPortalData } from "./student-types";
 import { StudentDppFilterBar } from "./tabs/student-dpp-filter-bar";
 import { StudentDppList } from "./tabs/student-dpp-list";
@@ -19,23 +23,83 @@ interface StudentDppTabProps {
   initialSubjectFilter?: string;
 }
 
-function readDppStorage<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
+interface DppStatesPayload {
+  practicedIds?: string[];
+  bookmarkedIds?: string[];
+  states?: Record<string, { isPracticed?: boolean; isBookmarked?: boolean }>;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function readLegacyDppMap(key: string): Record<string, boolean> {
+  if (typeof window === "undefined") return {};
   try {
     const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const out: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (v === true && UUID_REGEX.test(k)) {
+        out[k] = true;
+      }
+    }
+    return out;
   } catch {
-    return fallback;
+    return {};
   }
 }
 
-function writeDppStorage<T>(key: string, value: T): void {
+function removeLegacyKeyIfPresent(key: string): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    window.localStorage.removeItem(key);
   } catch {
-    // Ignore storage quota / privacy mode errors
+    // Ignore storage access errors
   }
+}
+
+function buildLegacyEntriesForStudent(identifiers: string[]): {
+  entries: Array<{ questionId: string; isPracticed?: boolean; isBookmarked?: boolean }>;
+  keysToClean: string[];
+} {
+  if (typeof window === "undefined") {
+    return { entries: [], keysToClean: [] };
+  }
+
+  const merged = new Map<string, { isPracticed?: boolean; isBookmarked?: boolean }>();
+  const keysToClean: string[] = [];
+
+  for (const id of Array.from(new Set(identifiers.filter(Boolean)))) {
+    const practicedKey = `isharp:dpp:practiced:${id}`;
+    const bookmarkedKey = `isharp:dpp:bookmarked:${id}`;
+
+    if (window.localStorage.getItem(practicedKey) !== null) {
+      keysToClean.push(practicedKey);
+      for (const qId of Object.keys(readLegacyDppMap(practicedKey))) {
+        const prev = merged.get(qId) ?? {};
+        merged.set(qId, { ...prev, isPracticed: true });
+      }
+    }
+
+    if (window.localStorage.getItem(bookmarkedKey) !== null) {
+      keysToClean.push(bookmarkedKey);
+      for (const qId of Object.keys(readLegacyDppMap(bookmarkedKey))) {
+        const prev = merged.get(qId) ?? {};
+        merged.set(qId, { ...prev, isBookmarked: true });
+      }
+    }
+  }
+
+  const entries = Array.from(merged.entries()).map(([questionId, flags]) => ({
+    questionId,
+    ...flags,
+  }));
+
+  return { entries, keysToClean };
 }
 
 export function StudentDppTab({
@@ -63,39 +127,154 @@ export function StudentDppTab({
   });
 
   const studentStorageKey = data.student.profileId || data.student.studentId || "default";
-  const practicedStorageKey = `isharp:dpp:practiced:${studentStorageKey}`;
-  const bookmarkedStorageKey = `isharp:dpp:bookmarked:${studentStorageKey}`;
   const cardLangStorageKey = `isharp:dpp:card-lang:${studentStorageKey}`;
 
-  // Persisted interactive states for student engagement
-  const [practicedMap, setPracticedMap] = useState<Record<string, boolean>>(() =>
-    readDppStorage<Record<string, boolean>>(practicedStorageKey, {}),
-  );
-  const [bookmarkedMap, setBookmarkedMap] = useState<Record<string, boolean>>(() =>
-    readDppStorage<Record<string, boolean>>(bookmarkedStorageKey, {}),
-  );
+  // Authoritative practice/bookmark state lives in PostgreSQL, hydrated via batched API.
+  const [practicedMap, setPracticedMap] = useState<Record<string, boolean>>({});
+  const [bookmarkedMap, setBookmarkedMap] = useState<Record<string, boolean>>({});
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [cardLangMap, setCardLangMap] = useState<Record<string, CardLanguage>>(() =>
-    readDppStorage<Record<string, CardLanguage>>(cardLangStorageKey, {}),
+    readUiPreference<Record<string, CardLanguage>>(cardLangStorageKey, {}),
   );
   const [expandedSolutions, setExpandedSolutions] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const mutationSeqRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    let active = true;
+
+    const applyPayload = (payload: DppStatesPayload) => {
+      if (!active) return;
+      const nextPracticed: Record<string, boolean> = {};
+      const nextBookmarked: Record<string, boolean> = {};
+      for (const id of payload.practicedIds ?? []) {
+        nextPracticed[id] = true;
+      }
+      for (const id of payload.bookmarkedIds ?? []) {
+        nextBookmarked[id] = true;
+      }
+      setPracticedMap(nextPracticed);
+      setBookmarkedMap(nextBookmarked);
+    };
+
+    const syncFromServer = async () => {
+      try {
+        const legacy = buildLegacyEntriesForStudent([
+          data.student.profileId,
+          data.student.studentId,
+        ]);
+
+        if (legacy.entries.length > 0) {
+          const CHUNK_SIZE = 200;
+          let allSucceeded = true;
+          let latestPayload: DppStatesPayload | null = null;
+
+          for (let i = 0; i < legacy.entries.length; i += CHUNK_SIZE) {
+            const chunk = legacy.entries.slice(i, i + CHUNK_SIZE);
+            const reconcileRes = await fetch("/api/student/dpp/reconcile", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ entries: chunk }),
+              cache: "no-store",
+            });
+            if (!reconcileRes.ok) {
+              allSucceeded = false;
+              break;
+            }
+            latestPayload = (await reconcileRes.json()) as DppStatesPayload;
+          }
+
+          if (allSucceeded && latestPayload) {
+            applyPayload(latestPayload);
+            for (const key of legacy.keysToClean) {
+              removeLegacyKeyIfPresent(key);
+            }
+            return;
+          }
+        } else if (legacy.keysToClean.length > 0) {
+          for (const key of legacy.keysToClean) {
+            removeLegacyKeyIfPresent(key);
+          }
+        }
+
+        const questionIds = data.recentQuestions.map((q) => q.id).slice(0, 100);
+        const query =
+          questionIds.length > 0
+            ? `?questionIds=${encodeURIComponent(questionIds.join(","))}`
+            : "";
+        const res = await fetch(`/api/student/dpp/states${query}`, {
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as DppStatesPayload;
+          applyPayload(payload);
+        }
+      } catch {
+        // Non-blocking: UI remains usable and retries on next interaction
+      }
+    };
+
+    void syncFromServer();
+
+    return () => {
+      active = false;
+    };
+  }, [data.student.profileId, data.student.studentId, data.recentQuestions]);
 
   const practicedCount = data.recentQuestions.filter((q) => practicedMap[q.id]).length;
 
-  const togglePracticed = (id: string) => {
-    setPracticedMap((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      writeDppStorage(practicedStorageKey, next);
-      return next;
-    });
+  const togglePracticed = async (id: string) => {
+    const seqKey = `practiced:${id}`;
+    const seq = (mutationSeqRef.current[seqKey] ?? 0) + 1;
+    mutationSeqRef.current[seqKey] = seq;
+    const prevValue = Boolean(practicedMap[id]);
+    const nextValue = !prevValue;
+    setSyncError(null);
+    setPracticedMap((prev) => ({ ...prev, [id]: nextValue }));
+
+    try {
+      const res = await fetch(`/api/student/dpp/states/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPracticed: nextValue }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error("Failed to save practiced status.");
+      }
+    } catch {
+      if (mutationSeqRef.current[seqKey] === seq) {
+        setPracticedMap((prev) => ({ ...prev, [id]: prevValue }));
+        setSyncError("Could not save practice progress. Please try again.");
+      }
+    }
   };
 
-  const toggleBookmark = (id: string) => {
-    setBookmarkedMap((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      writeDppStorage(bookmarkedStorageKey, next);
-      return next;
-    });
+  const toggleBookmark = async (id: string) => {
+    const seqKey = `bookmarked:${id}`;
+    const seq = (mutationSeqRef.current[seqKey] ?? 0) + 1;
+    mutationSeqRef.current[seqKey] = seq;
+    const prevValue = Boolean(bookmarkedMap[id]);
+    const nextValue = !prevValue;
+    setSyncError(null);
+    setBookmarkedMap((prev) => ({ ...prev, [id]: nextValue }));
+
+    try {
+      const res = await fetch(`/api/student/dpp/states/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isBookmarked: nextValue }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error("Failed to save bookmark.");
+      }
+    } catch {
+      if (mutationSeqRef.current[seqKey] === seq) {
+        setBookmarkedMap((prev) => ({ ...prev, [id]: prevValue }));
+        setSyncError("Could not save bookmark. Please try again.");
+      }
+    }
   };
 
   const toggleSolution = (id: string) => {
@@ -105,7 +284,7 @@ export function StudentDppTab({
   const handleCardLangChange = (id: string, lang: CardLanguage) => {
     setCardLangMap((prev) => {
       const next = { ...prev, [id]: lang };
-      writeDppStorage(cardLangStorageKey, next);
+      writeUiPreference(cardLangStorageKey, next);
       return next;
     });
   };
@@ -122,6 +301,15 @@ export function StudentDppTab({
 
   return (
     <div className="space-y-6">
+      {syncError ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800"
+        >
+          {syncError}
+        </div>
+      ) : null}
+
       <StudentDppFilterBar
         practicedCount={practicedCount}
         totalQuestions={data.recentQuestions.length}

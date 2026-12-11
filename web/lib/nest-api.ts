@@ -44,7 +44,7 @@ export function getNestApiBaseUrl(): string {
     );
   }
 
-  const selected = apiBaseUrl || publicApiUrl || 'http://localhost:3001';
+  const selected = apiBaseUrl || publicApiUrl || 'http://localhost:4001';
   return selected.replace(/\/+$/, '');
 }
 

@@ -4,11 +4,13 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { DemoVerificationMethod } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RateLimitService } from '../rate-limit/rate-limit.service.js';
 import {
   MockDemoOtpProvider,
   resolveDemoOtpRuntimeConfig,
@@ -49,7 +51,28 @@ export class DemoOtpService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mockProvider: MockDemoOtpProvider,
+    @Optional() private readonly rateLimitService?: RateLimitService,
   ) {}
+
+  private async enforceRateLimit(
+    scope: string,
+    identifier: string,
+    limit: number,
+    windowMs: number,
+    fallbackLimiter: SlidingWindowRateLimiter,
+    fallbackKey: string,
+  ): Promise<void> {
+    if (this.rateLimitService) {
+      await this.rateLimitService.consumeOrThrow({
+        scope,
+        identifier,
+        limit,
+        windowMs,
+      });
+      return;
+    }
+    fallbackLimiter.consume(fallbackKey);
+  }
 
   private getSigningSecret(): string {
     const configured =
@@ -107,8 +130,22 @@ export class DemoOtpService {
     const normalizedPhone = normalizeIndianMobile(input.phone);
     const ip = input.requestIp?.trim() || 'unknown';
 
-    this.requestIpLimiter.consume(`ip:${ip}`);
-    this.requestPhoneLimiter.consume(`phone:${normalizedPhone}`);
+    await this.enforceRateLimit(
+      'demo:otp-request:ip',
+      ip,
+      15,
+      15 * 60_000,
+      this.requestIpLimiter,
+      `ip:${ip}`,
+    );
+    await this.enforceRateLimit(
+      'demo:otp-request:phone',
+      normalizedPhone,
+      5,
+      15 * 60_000,
+      this.requestPhoneLimiter,
+      `phone:${normalizedPhone}`,
+    );
 
     const now = new Date();
     const existingPending = await this.prisma.demoOtpChallenge.findFirst({
@@ -188,7 +225,14 @@ export class DemoOtpService {
     const provider = this.getActiveProvider();
     const ip = input.requestIp?.trim() || 'unknown';
 
-    this.requestIpLimiter.consume(`ip:${ip}`);
+    await this.enforceRateLimit(
+      'demo:otp-resend:ip',
+      ip,
+      15,
+      15 * 60_000,
+      this.requestIpLimiter,
+      `ip:${ip}`,
+    );
 
     const challenge = await this.prisma.demoOtpChallenge.findUnique({
       where: { id: input.challengeId },
@@ -215,7 +259,14 @@ export class DemoOtpService {
       );
     }
 
-    this.requestPhoneLimiter.consume(`phone:${challenge.normalizedPhone}`);
+    await this.enforceRateLimit(
+      'demo:otp-resend:phone',
+      challenge.normalizedPhone,
+      5,
+      15 * 60_000,
+      this.requestPhoneLimiter,
+      `phone:${challenge.normalizedPhone}`,
+    );
 
     const elapsedSeconds = Math.floor(
       (now.getTime() - challenge.lastSentAt.getTime()) / 1000,
@@ -283,7 +334,14 @@ export class DemoOtpService {
     }
 
     const ip = input.requestIp?.trim() || 'unknown';
-    this.verifyLimiter.consume(`verify:${ip}:${input.challengeId}`);
+    await this.enforceRateLimit(
+      'demo:otp-verify',
+      `${ip}:${input.challengeId}`,
+      15,
+      15 * 60_000,
+      this.verifyLimiter,
+      `verify:${ip}:${input.challengeId}`,
+    );
 
     const now = new Date();
     const rawSessionToken = randomBytes(32).toString('hex');
@@ -297,7 +355,10 @@ export class DemoOtpService {
         where: { id: input.challengeId },
       });
       if (!challenge) {
-        throw new BadRequestException('Invalid or expired OTP challenge.');
+        return {
+          ok: false as const,
+          errorMessage: 'Invalid or expired OTP challenge.',
+        };
       }
 
       if (
@@ -305,9 +366,11 @@ export class DemoOtpService {
         challenge.consumedAt ||
         challenge.verifiedAt
       ) {
-        throw new BadRequestException(
-          'This OTP has already been used or invalidated. Please request a new OTP.',
-        );
+        return {
+          ok: false as const,
+          errorMessage:
+            'This OTP has already been used or invalidated. Please request a new OTP.',
+        };
       }
 
       if (challenge.expiresAt <= now) {
@@ -315,9 +378,10 @@ export class DemoOtpService {
           where: { id: challenge.id },
           data: { status: 'EXPIRED' },
         });
-        throw new BadRequestException(
-          'OTP has expired. Please request a new OTP.',
-        );
+        return {
+          ok: false as const,
+          errorMessage: 'OTP has expired. Please request a new OTP.',
+        };
       }
 
       if (challenge.attemptCount >= challenge.maxAttempts) {
@@ -325,9 +389,11 @@ export class DemoOtpService {
           where: { id: challenge.id },
           data: { status: 'LOCKED' },
         });
-        throw new BadRequestException(
-          'Maximum verification attempts exceeded. Please request a new OTP.',
-        );
+        return {
+          ok: false as const,
+          errorMessage:
+            'Maximum verification attempts exceeded. Please request a new OTP.',
+        };
       }
 
       const expectedHash = this.hashOtp(
@@ -352,11 +418,12 @@ export class DemoOtpService {
           },
         });
         const remaining = Math.max(0, challenge.maxAttempts - nextAttempts);
-        throw new BadRequestException(
-          locked
+        return {
+          ok: false as const,
+          errorMessage: locked
             ? 'Maximum verification attempts exceeded. Please request a new OTP.'
             : `Incorrect OTP. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
-        );
+        };
       }
 
       const consumed = await tx.demoOtpChallenge.updateMany({
@@ -380,7 +447,7 @@ export class DemoOtpService {
           ? input.marketingConsent
           : challenge.marketingConsent;
 
-      return upsertLeadAndCreateSessionInTx(tx, {
+      const sessionData = await upsertLeadAndCreateSessionInTx(tx, {
         normalizedPhone: challenge.normalizedPhone,
         verificationMethod: challenge.verificationMethod,
         explicitConsent,
@@ -388,7 +455,13 @@ export class DemoOtpService {
         sessionExpiresAt,
         now,
       });
+
+      return { ok: true as const, ...sessionData };
     });
+
+    if (!result.ok) {
+      throw new BadRequestException(result.errorMessage);
+    }
 
     return {
       verified: true,

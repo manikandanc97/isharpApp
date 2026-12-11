@@ -140,7 +140,10 @@ describe('ExaminationEngineController — lifecycle endpoint order', () => {
     );
     expect(ExaminationEngineController).toBeDefined();
     // Verify the controller's prototype has the required methods
-    const proto = ExaminationEngineController.prototype as Record<string, unknown>;
+    const proto = ExaminationEngineController.prototype as unknown as Record<
+      string,
+      unknown
+    >;
     expect(typeof proto['startOrResume']).toBe('function');
     expect(typeof proto['autosaveAnswer']).toBe('function');
     expect(typeof proto['submitAttempt']).toBe('function');

@@ -29,10 +29,19 @@ interface TopicManagementDialogProps {
   onClose: () => void;
   chapter: CurriculumChapter | null;
   subjectName: string;
-  onAddTopic: (chapterId: string, data: TopicFormData) => void;
-  onEditTopic: (chapterId: string, topicId: string, data: Partial<TopicFormData>) => void;
-  onDeleteTopic: (chapterId: string, topicId: string) => void;
-  onReorderTopic: (chapterId: string, topicId: string, direction: "up" | "down") => void;
+  topicsPersistenceBlocked?: boolean;
+  onAddTopic: (chapterId: string, data: TopicFormData) => Promise<void> | void;
+  onEditTopic: (
+    chapterId: string,
+    topicId: string,
+    data: Partial<TopicFormData>,
+  ) => Promise<void> | void;
+  onDeleteTopic: (chapterId: string, topicId: string) => Promise<void> | void;
+  onReorderTopic: (
+    chapterId: string,
+    topicId: string,
+    direction: "up" | "down",
+  ) => Promise<void> | void;
 }
 
 export function TopicManagementDialog({
@@ -40,6 +49,7 @@ export function TopicManagementDialog({
   onClose,
   chapter,
   subjectName,
+  topicsPersistenceBlocked = false,
   onAddTopic,
   onEditTopic,
   onDeleteTopic,
@@ -49,30 +59,93 @@ export function TopicManagementDialog({
   const [newTopicTitle, setNewTopicTitle] = useState("");
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [busyTopicId, setBusyTopicId] = useState<string | null>(null);
+  const [submittingNew, setSubmittingNew] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   if (!chapter) return null;
 
-  const handleCreateTopic = (e: React.FormEvent) => {
+  const isMutating = submittingNew || busyTopicId !== null;
+
+  const handleCreateTopic = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTopicTitle.trim()) return;
-    onAddTopic(chapter.id, {
-      title: newTopicTitle.trim(),
-      position: chapter.topics.length + 1,
-      isCovered: true,
-    });
-    setNewTopicTitle("");
-    setShowAddForm(false);
+    if (!newTopicTitle.trim() || isMutating) return;
+    setSubmittingNew(true);
+    setDialogError(null);
+    try {
+      await onAddTopic(chapter.id, {
+        title: newTopicTitle.trim(),
+        position: chapter.topics.length + 1,
+        isCovered: true,
+      });
+      setNewTopicTitle("");
+      setShowAddForm(false);
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : "Failed to create topic");
+    } finally {
+      setSubmittingNew(false);
+    }
   };
 
   const handleStartEdit = (topic: CurriculumTopic) => {
+    setDialogError(null);
     setEditingTopicId(topic.id);
     setEditingTitle(topic.title);
   };
 
-  const handleSaveEdit = (topicId: string) => {
-    if (!editingTitle.trim()) return;
-    onEditTopic(chapter.id, topicId, { title: editingTitle.trim() });
-    setEditingTopicId(null);
+  const handleSaveEdit = async (topicId: string) => {
+    if (!editingTitle.trim() || isMutating) return;
+    setBusyTopicId(topicId);
+    setDialogError(null);
+    try {
+      await onEditTopic(chapter.id, topicId, { title: editingTitle.trim() });
+      setEditingTopicId(null);
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : "Failed to update topic");
+    } finally {
+      setBusyTopicId(null);
+    }
+  };
+
+  const handleToggleCovered = async (topic: CurriculumTopic) => {
+    if (isMutating) return;
+    setBusyTopicId(topic.id);
+    setDialogError(null);
+    try {
+      await onEditTopic(chapter.id, topic.id, {
+        isCovered: !(topic.isCovered ?? true),
+      });
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : "Failed to update coverage");
+    } finally {
+      setBusyTopicId(null);
+    }
+  };
+
+  const handleReorder = async (topicId: string, direction: "up" | "down") => {
+    if (isMutating) return;
+    setBusyTopicId(topicId);
+    setDialogError(null);
+    try {
+      await onReorderTopic(chapter.id, topicId, direction);
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : "Failed to reorder topic");
+    } finally {
+      setBusyTopicId(null);
+    }
+  };
+
+  const handleDelete = async (topicId: string) => {
+    if (isMutating) return;
+    setBusyTopicId(topicId);
+    setDialogError(null);
+    try {
+      await onDeleteTopic(chapter.id, topicId);
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : "Failed to delete topic");
+    } finally {
+      setBusyTopicId(null);
+    }
   };
 
   return (
@@ -117,7 +190,8 @@ export function TopicManagementDialog({
 
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-brand-navy px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-navy/90 active:scale-95 shrink-0"
+              disabled={topicsPersistenceBlocked}
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand-navy px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-navy/90 active:scale-95 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {showAddForm ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
               <span>{showAddForm ? "Cancel" : "Add Topic"}</span>
@@ -144,6 +218,29 @@ export function TopicManagementDialog({
           </div>
         </div>
 
+        {topicsPersistenceBlocked && (
+          <div className="mx-5 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 sm:mx-6">
+            Topic persistence is pending the <code className="font-semibold">ChapterTopic</code> database migration. Topic edits are disabled until the migration is applied.
+          </div>
+        )}
+
+        {dialogError && (
+          <div
+            role="alert"
+            className="mx-5 mt-3 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-800 sm:mx-6"
+          >
+            <span>{dialogError}</span>
+            <button
+              type="button"
+              onClick={() => setDialogError(null)}
+              className="text-rose-500 hover:text-rose-700"
+              aria-label="Dismiss error"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Inline Add Topic Form */}
         {showAddForm && (
           <form
@@ -162,9 +259,10 @@ export function TopicManagementDialog({
               <Button
                 type="submit"
                 size="sm"
+                disabled={submittingNew || !newTopicTitle.trim()}
                 className="rounded-full bg-brand-navy hover:bg-brand-navy/90 text-white text-xs h-9 px-4"
               >
-                Save Topic
+                {submittingNew ? "Saving..." : "Save Topic"}
               </Button>
             </div>
           </form>
@@ -220,10 +318,24 @@ export function TopicManagementDialog({
                       <p className="truncate text-xs font-semibold text-slate-900">
                         {topic.title}
                       </p>
-                      <span className="inline-flex items-center gap-1 text-3xs text-emerald-700">
+                      <button
+                        type="button"
+                        disabled={topicsPersistenceBlocked || busyTopicId === topic.id}
+                        onClick={() => handleToggleCovered(topic)}
+                        title="Toggle syllabus coverage status"
+                        className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-medium transition cursor-pointer disabled:opacity-50 ${
+                          topic.isCovered !== false
+                            ? "text-emerald-700 hover:bg-emerald-50"
+                            : "text-amber-700 hover:bg-amber-50"
+                        }`}
+                      >
                         <CheckCircle2 className="size-2.5" />
-                        <span>Core Syllabus Covered</span>
-                      </span>
+                        <span>
+                          {topic.isCovered !== false
+                            ? "Core Syllabus Covered"
+                            : "Pending Coverage"}
+                        </span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -233,8 +345,8 @@ export function TopicManagementDialog({
                     {/* Reorder Buttons */}
                     <button
                       type="button"
-                      disabled={index === 0}
-                      onClick={() => onReorderTopic(chapter.id, topic.id, "up")}
+                      disabled={index === 0 || isMutating || topicsPersistenceBlocked}
+                      onClick={() => handleReorder(topic.id, "up")}
                       className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-20 cursor-pointer"
                       title="Move Up"
                     >
@@ -242,8 +354,12 @@ export function TopicManagementDialog({
                     </button>
                     <button
                       type="button"
-                      disabled={index === chapter.topics.length - 1}
-                      onClick={() => onReorderTopic(chapter.id, topic.id, "down")}
+                      disabled={
+                        index === chapter.topics.length - 1 ||
+                        isMutating ||
+                        topicsPersistenceBlocked
+                      }
+                      onClick={() => handleReorder(topic.id, "down")}
                       className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-20 cursor-pointer"
                       title="Move Down"
                     >
@@ -253,8 +369,9 @@ export function TopicManagementDialog({
                     {/* Edit */}
                     <button
                       type="button"
+                      disabled={isMutating || topicsPersistenceBlocked}
                       onClick={() => handleStartEdit(topic)}
-                      className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-indigo-600 cursor-pointer"
+                      className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-30 cursor-pointer"
                       title="Edit Topic Name"
                     >
                       <Pencil className="size-3" />
@@ -263,8 +380,9 @@ export function TopicManagementDialog({
                     {/* Delete */}
                     <button
                       type="button"
-                      onClick={() => onDeleteTopic(chapter.id, topic.id)}
-                      className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      disabled={isMutating || topicsPersistenceBlocked}
+                      onClick={() => handleDelete(topic.id)}
+                      className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
                       title="Delete Topic"
                     >
                       <Trash2 className="size-3" />

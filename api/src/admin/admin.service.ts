@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -21,6 +22,22 @@ import {
   studentAccountRoleFilter,
 } from './admin-access.helper.js';
 import { parseCoursePayload } from './admin-course.helper.js';
+import {
+  createChapterRecord,
+  createCourseSubjectRecord,
+  createTopicRecord,
+  deleteChapterRecord,
+  deleteCourseSubjectRecord,
+  deleteTopicRecord,
+  listChapterTopicsRecord,
+  reorderChaptersRecord,
+  reorderCourseSubjectsRecord,
+  reorderTopicsRecord,
+  updateChapterRecord,
+  updateCourseSubjectRecord,
+  updateGlobalSubjectRecord,
+  updateTopicRecord,
+} from './admin-curriculum.helper.js';
 import {
   createInternalStudentRecord,
   deleteInternalStudentRecord,
@@ -402,15 +419,18 @@ export class AdminService {
     if (!target) throw new NotFoundException('Profile not found');
 
     const targetRoles = target.userRoles.map(({ role }) => role.name);
-    const actorIsAdmin =
-      actor.roles.includes('ADMIN') || actor.roles.includes('SUPERADMIN');
+    const actorIsSuperadmin = actor.roles.includes('SUPERADMIN');
+    const actorIsAdmin = actorIsSuperadmin || actor.roles.includes('ADMIN');
     if (
-      !actorIsAdmin &&
+      !actorIsSuperadmin &&
       targetRoles.some((role) => role === 'ADMIN' || role === 'SUPERADMIN')
     ) {
       throw new ForbiddenException(
-        'Only ADMIN can manage administrator accounts',
+        'Only SUPERADMIN can manage administrator accounts',
       );
+    }
+    if (!actorIsAdmin) {
+      throw new ForbiddenException('Only ADMIN can manage user status');
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -510,23 +530,8 @@ export class AdminService {
     return listMembershipsRecords(this.prisma, status);
   }
 
-  private catalogCache: { data: unknown; expiresAt: number } | null = null;
-  private readonly CATALOG_CACHE_TTL_MS = 60_000;
-
-  invalidateCatalogCache() {
-    this.catalogCache = null;
-  }
-
   async catalog() {
-    const now = Date.now();
-    if (this.catalogCache && this.catalogCache.expiresAt > now) {
-      return this.catalogCache.data as Awaited<
-        ReturnType<AdminService['fetchCatalogFromDb']>
-      >;
-    }
-    const data = await this.fetchCatalogFromDb();
-    this.catalogCache = { data, expiresAt: now + this.CATALOG_CACHE_TTL_MS };
-    return data;
+    return this.fetchCatalogFromDb();
   }
 
   private fetchCatalogFromDb() {
@@ -540,14 +545,39 @@ export class AdminService {
         isActive: true,
         updatedAt: true,
         courseSubjects: {
-          where: { isActive: true },
+          orderBy: [{ position: 'asc' }, { subject: { name: 'asc' } }],
           select: {
             id: true,
-            subject: { select: { id: true, code: true, name: true } },
+            position: true,
+            isActive: true,
+            subject: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                description: true,
+                isActive: true,
+              },
+            },
             chapters: {
-              where: { isActive: true },
               orderBy: { position: 'asc' },
-              select: { id: true, title: true, position: true, isActive: true },
+              select: {
+                id: true,
+                title: true,
+                description: true,
+                position: true,
+                isActive: true,
+                topics: {
+                  orderBy: { position: 'asc' },
+                  select: {
+                    id: true,
+                    chapterId: true,
+                    title: true,
+                    position: true,
+                    isCovered: true,
+                  },
+                },
+              },
             },
             _count: { select: { chapters: true } },
           },
@@ -562,25 +592,32 @@ export class AdminService {
     context?: AuditRequestContext,
   ) {
     const input = parseCoursePayload(body, true);
-    const created = await this.prisma.$transaction(async (tx) => {
-      const course = await tx.course.create({ data: input });
-      await this.auditLogService?.record(
-        {
-          actor,
-          action: AUDIT_ACTIONS.CREATE,
-          module: AUDIT_MODULES.COURSES,
-          targetEntityType: 'Course',
-          targetEntityId: course.id,
-          targetEntityName: course.title,
-          details: `Created course ${course.title} (${course.code}).`,
-          newValues: { code: course.code, title: course.title, isActive: course.isActive },
-          context,
-        },
-        tx,
-      );
-      return course;
-    });
-    this.invalidateCatalogCache();
+    let created;
+    try {
+      created = await this.prisma.$transaction(async (tx) => {
+        const course = await tx.course.create({ data: input });
+        await this.auditLogService?.record(
+          {
+            actor,
+            action: AUDIT_ACTIONS.CREATE,
+            module: AUDIT_MODULES.COURSES,
+            targetEntityType: 'Course',
+            targetEntityId: course.id,
+            targetEntityName: course.title,
+            details: `Created course ${course.title} (${course.code}).`,
+            newValues: { code: course.code, title: course.title, isActive: course.isActive },
+            context,
+          },
+          tx,
+        );
+        return course;
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        throw new ConflictException('Course code already exists');
+      }
+      throw error;
+    }
     this.invalidateOverviewCache();
     return created;
   }
@@ -594,36 +631,257 @@ export class AdminService {
     const input = parseCoursePayload(body, false);
     const existing = await this.prisma.course.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Course not found');
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const course = await tx.course.update({
-        where: { id },
-        data: input,
+    let updated;
+    try {
+      updated = await this.prisma.$transaction(async (tx) => {
+        const course = await tx.course.update({
+          where: { id },
+          data: input,
+        });
+        const { previousValues, newValues } = diffChangedFields(
+          existing as unknown as Record<string, unknown>,
+          course as unknown as Record<string, unknown>,
+          ['code', 'title', 'description', 'isActive'],
+        );
+        await this.auditLogService?.record(
+          {
+            actor,
+            action: AUDIT_ACTIONS.UPDATE,
+            module: AUDIT_MODULES.COURSES,
+            targetEntityType: 'Course',
+            targetEntityId: course.id,
+            targetEntityName: course.title,
+            details: `Updated course ${course.title} (${course.code}).`,
+            previousValues,
+            newValues,
+            context,
+          },
+          tx,
+        );
+        return course;
       });
-      const { previousValues, newValues } = diffChangedFields(
-        existing as unknown as Record<string, unknown>,
-        course as unknown as Record<string, unknown>,
-        ['code', 'title', 'description', 'isActive'],
-      );
-      await this.auditLogService?.record(
-        {
-          actor,
-          action: AUDIT_ACTIONS.UPDATE,
-          module: AUDIT_MODULES.COURSES,
-          targetEntityType: 'Course',
-          targetEntityId: course.id,
-          targetEntityName: course.title,
-          details: `Updated course ${course.title} (${course.code}).`,
-          previousValues,
-          newValues,
-          context,
-        },
-        tx,
-      );
-      return course;
-    });
-    this.invalidateCatalogCache();
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        throw new ConflictException('Course code already exists');
+      }
+      throw error;
+    }
     this.invalidateOverviewCache();
     return updated;
+  }
+
+  async createCourseSubject(
+    actor: AuthUser,
+    courseId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    const created = await createCourseSubjectRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      courseId,
+      body,
+      context,
+    );
+    this.invalidateOverviewCache();
+    return created;
+  }
+
+  async updateCourseSubject(
+    actor: AuthUser,
+    courseSubjectId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    const updated = await updateCourseSubjectRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      courseSubjectId,
+      body,
+      context,
+    );
+    this.invalidateOverviewCache();
+    return updated;
+  }
+
+  async updateGlobalSubject(
+    actor: AuthUser,
+    subjectId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    const updated = await updateGlobalSubjectRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      subjectId,
+      body,
+      context,
+    );
+    this.invalidateOverviewCache();
+    return updated;
+  }
+
+  reorderCourseSubjects(
+    actor: AuthUser,
+    courseId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return reorderCourseSubjectsRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      courseId,
+      body,
+      context,
+    );
+  }
+
+  async deleteCourseSubject(
+    actor: AuthUser,
+    courseSubjectId: string,
+    context?: AuditRequestContext,
+  ) {
+    const deleted = await deleteCourseSubjectRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      courseSubjectId,
+      context,
+    );
+    this.invalidateOverviewCache();
+    return deleted;
+  }
+
+  createChapter(
+    actor: AuthUser,
+    courseSubjectId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return createChapterRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      courseSubjectId,
+      body,
+      context,
+    );
+  }
+
+  updateChapter(
+    actor: AuthUser,
+    chapterId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return updateChapterRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      chapterId,
+      body,
+      context,
+    );
+  }
+
+  reorderChapters(
+    actor: AuthUser,
+    courseSubjectId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return reorderChaptersRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      courseSubjectId,
+      body,
+      context,
+    );
+  }
+
+  deleteChapter(
+    actor: AuthUser,
+    chapterId: string,
+    context?: AuditRequestContext,
+  ) {
+    return deleteChapterRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      chapterId,
+      context,
+    );
+  }
+
+  listChapterTopics(chapterId: string) {
+    return listChapterTopicsRecord(this.prisma, chapterId);
+  }
+
+  createTopic(
+    actor: AuthUser,
+    chapterId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return createTopicRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      chapterId,
+      body,
+      context,
+    );
+  }
+
+  updateTopic(
+    actor: AuthUser,
+    topicId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return updateTopicRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      topicId,
+      body,
+      context,
+    );
+  }
+
+  reorderTopics(
+    actor: AuthUser,
+    chapterId: string,
+    body: unknown,
+    context?: AuditRequestContext,
+  ) {
+    return reorderTopicsRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      chapterId,
+      body,
+      context,
+    );
+  }
+
+  deleteTopic(
+    actor: AuthUser,
+    topicId: string,
+    context?: AuditRequestContext,
+  ) {
+    return deleteTopicRecord(
+      this.prisma,
+      this.auditLogService,
+      actor,
+      topicId,
+      context,
+    );
   }
 
   getResultsOverview(pagination?: { page: number; limit: number }) {

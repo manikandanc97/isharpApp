@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./nest-api", () => ({
-  getNestApiBaseUrl: () => "http://localhost:3001",
+  getNestApiBaseUrl: () => "http://localhost:4001",
   getNestApiClient: () => ({}),
 }));
 

@@ -3,7 +3,7 @@ import {
   createFailedRowsWorkbook,
   type FailedImportRow,
 } from "@/lib/question-import-retry";
-import { getRequestAccessToken } from "@/lib/server-access-token";
+import { requireQuestionBankAdminToken } from "@/lib/server-access-token";
 
 export const maxDuration = 60;
 
@@ -13,9 +13,8 @@ function safeDownloadName(name: string) {
 }
 
 export async function POST(request: NextRequest) {
-  const token = await getRequestAccessToken(request);
-  if (!token)
-    return Response.json({ message: "Authentication is required" }, { status: 401 });
+  const auth = await requireQuestionBankAdminToken(request);
+  if (!auth.ok) return auth.response;
 
   try {
     const form = await request.formData();

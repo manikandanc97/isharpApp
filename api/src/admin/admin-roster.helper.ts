@@ -76,7 +76,7 @@ export async function createInternalStudentRecord(
           trustedRecordId: student.id,
           method: 'TRUSTED_ROSTER',
           verifiedAt: new Date(),
-          verifiedById: actor.profileId,
+          verifiedById: null,
         },
       });
       if (profile.authUserId)
@@ -197,11 +197,14 @@ export async function updateInternalStudentRecord(
           where: { id: membership.id },
           data: {
             studentId,
+            status: 'PENDING',
             studentCategory: 'EXTERNAL',
             paymentStatus: 'PENDING',
             paidAccessUntil: null,
             trustedRecordId: null,
             method: null,
+            verifiedAt: null,
+            verifiedById: null,
           },
         });
         await tx.studentAccessAudit.create({
@@ -288,11 +291,14 @@ export async function deleteInternalStudentRecord(
         where: { id: membership.id },
         data: {
           studentId,
+          status: 'PENDING',
           studentCategory: 'EXTERNAL',
           paymentStatus: 'PENDING',
           paidAccessUntil: null,
           trustedRecordId: null,
           method: null,
+          verifiedAt: null,
+          verifiedById: null,
         },
       });
       await tx.studentAccessAudit.create({

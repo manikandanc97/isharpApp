@@ -13,10 +13,12 @@ export interface CoursesSectionProps {
     description: string;
   }) => Promise<void>;
   onToggle?: (course: Course) => Promise<void>;
+  onRefresh?: () => Promise<void>;
 }
 
 export function CoursesSection({
   courses,
+  onRefresh,
 }: CoursesSectionProps) {
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [academicYear] = useState<string>("2026-2027");
@@ -45,9 +47,11 @@ export function CoursesSection({
   // Directly render the 70/30 Split Layout Workspace
   return (
     <CurriculumWorkspace
+      key={activeCourse.id}
       course={activeCourse}
       allCourses={courses}
       onSelectCourse={setSelectedCourseId}
+      onRefresh={onRefresh}
       academicYear={academicYear}
     />
   );

@@ -1,18 +1,20 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { isProtectedRoute } from '@/lib/auth-redirect';
 import {
+  clearLegacySensitiveStorage,
   handleSessionExpired,
   listenCrossTabSession,
   type SessionExpiredOptions,
 } from '@/lib/session-manager';
-import { createClient } from '@/lib/supabase/client';
 
 export function SessionExpiryProvider() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    // Safely remove any obsolete sensitive auth storage keys from pre-BFF sessions
+    clearLegacySensitiveStorage();
 
     // 1. Cross-tab session sync: when another tab logs out or expires
     const unsubscribeCrossTab = listenCrossTabSession(() => {
@@ -21,63 +23,25 @@ export function SessionExpiryProvider() {
       }
     });
 
-    // 2. Supabase auth state change listener
-    const supabase = createClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (event: AuthChangeEvent, session: Session | null) => {
-        if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) {
-          if (isProtectedRoute(window.location.pathname)) {
-            handleSessionExpired();
-          }
-        }
-      },
-    );
-
-    // 3. Tab visibility / Idle wake-up check
+    // 2. Tab visibility / Idle wake-up check via server-managed session
     let sessionVerificationPromise: Promise<boolean> | null = null;
 
     const verifyOrRefreshSession = async (): Promise<boolean> => {
       if (sessionVerificationPromise) return sessionVerificationPromise;
       sessionVerificationPromise = (async () => {
         try {
-          const { data, error } = await supabase.auth.getSession();
-          if (error) {
-            // Do not destroy session on transient network/wake-up errors
-            const status = (error as { status?: number }).status;
-            if (
-              error.name === 'AuthRetryableFetchError' ||
-              status === 0 ||
-              status === 429 ||
-              (typeof status === 'number' && status >= 500)
-            ) {
-              return true;
-            }
-            return false;
-          }
-          if (!data.session) return false;
+          const sessionRes = await fetch('/api/session', { cache: 'no-store' });
+          if (sessionRes.ok) return true;
+          if (sessionRes.status === 503) return true;
 
-          const expiresAt = data.session.expires_at;
-          const now = Math.floor(Date.now() / 1000);
-          if (typeof expiresAt === 'number' && expiresAt <= now + 30) {
-            const { data: refreshed, error: refreshError } =
-              await supabase.auth.refreshSession();
-            if (refreshError) {
-              const status = (refreshError as { status?: number }).status;
-              if (
-                refreshError.name === 'AuthRetryableFetchError' ||
-                status === 0 ||
-                status === 429 ||
-                (typeof status === 'number' && status >= 500)
-              ) {
-                return true;
-              }
-              return false;
-            }
-            return Boolean(refreshed.session);
+          const refreshRes = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            cache: 'no-store',
+          });
+          if (refreshRes.ok || refreshRes.status === 503) {
+            return true;
           }
-          return true;
+          return false;
         } catch {
           return true;
         } finally {
@@ -132,7 +96,11 @@ export function SessionExpiryProvider() {
 
         // Exclude authentication credentials submission & logout endpoints
         const isAuthSubmit =
+          url.includes('/api/auth/login') ||
           url.includes('/api/auth/admin-login') ||
+          url.includes('/api/auth/register') ||
+          url.includes('/api/auth/forgot-password') ||
+          url.includes('/api/auth/refresh') ||
           url.includes('/api/auth/logout') ||
           url.includes('/api/auth/callback');
 
@@ -152,7 +120,6 @@ export function SessionExpiryProvider() {
 
     return () => {
       unsubscribeCrossTab();
-      subscription.unsubscribe();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('isharp:session-expired', handleCustomEvent);

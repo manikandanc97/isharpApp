@@ -1,9 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { validateSameOriginRequest } from "@/lib/csrf";
 import { updateSupabaseSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
+
+  if (url.pathname.startsWith("/api/")) {
+    const csrfError = validateSameOriginRequest(request);
+    if (csrfError) {
+      return csrfError;
+    }
+  }
 
   if (
     url.pathname === "/" &&

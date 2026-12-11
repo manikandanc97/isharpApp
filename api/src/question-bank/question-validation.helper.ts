@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { isCanonicalQuestionMediaPath } from './question-media-path.util.js';
 
 export type Data = Record<string, unknown>;
 
@@ -56,7 +57,23 @@ export function int(
 export function httpUrl(value: unknown, name: string) {
   const result = str(value, name, false, 200_000);
   if (!result) return null;
-  if (result.startsWith('/') || result.startsWith('data:image/')) return result;
+  if (isCanonicalQuestionMediaPath(result)) return result;
+  if (result.startsWith('/')) {
+    if (
+      result.startsWith('//') ||
+      (!result.startsWith('/uploads/question-media/') &&
+        !result.startsWith('/api/media/question-media'))
+    ) {
+      throw new BadRequestException(`${name} must reference a valid question media path`);
+    }
+    return result;
+  }
+  if (result.startsWith('data:image/')) {
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(result)) {
+      throw new BadRequestException(`${name} only supports JPG, PNG, or WebP data URIs`);
+    }
+    return result;
+  }
   try {
     if (!['http:', 'https:'].includes(new URL(result).protocol))
       throw new Error();

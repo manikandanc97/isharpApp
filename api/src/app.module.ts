@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { AuditLogModule } from './audit-logs/audit-log.module.js';
 import { AccessModule } from './access/access.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
@@ -21,10 +22,18 @@ import { OfflineExaminationModule } from './offline-examination/offline-examinat
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
+const isTestEnv =
+  process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: isTestEnv ? ['.env.test.local', '.env.test'] : '.env',
+      validate: validateEnv,
+    }),
     PrismaModule,
+    RateLimitModule,
     AuditLogModule,
     AccessModule,
     ProfilesModule,

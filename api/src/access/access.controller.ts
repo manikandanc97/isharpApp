@@ -42,7 +42,7 @@ export class AccessController {
   }
 
   @Get('system/settings')
-  @Roles('ADMIN', 'SUPERADMIN')
+  @Roles('SUPERADMIN')
   systemSettings() {
     return { access: 'system-settings' };
   }

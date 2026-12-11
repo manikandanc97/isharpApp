@@ -155,7 +155,7 @@ export function OverviewSection({
             <div className="flex justify-between text-[11px] text-slate-400">
               <span>Active accounts</span>
               <span className="font-semibold text-slate-600">
-                {overview.metrics.activeUsers}/{overview.metrics.users || 1}
+                {overview.metrics.activeUsers}/{overview.metrics.users}
               </span>
             </div>
           </div>

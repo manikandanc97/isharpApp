@@ -96,7 +96,7 @@ export function ResultsLeaderboardTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {paginatedRows.map((row) => {
+            {paginatedRows.map((row, index) => {
               const rankTone =
                 row.rank === 1
                   ? "bg-amber-400 text-white shadow-2xs"
@@ -108,7 +108,7 @@ export function ResultsLeaderboardTable({
 
               return (
                 <tr
-                  key={row.studentId}
+                  key={`${row.studentId}-${row.rank}-${index}`}
                   className="transition hover:bg-slate-50/70"
                 >
                   <td className="px-5 py-3.5">

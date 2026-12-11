@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
 import { formatTime } from "./demo-test-calculator";
 import {
   getNeetOptionLabel,
@@ -131,6 +132,13 @@ export function ScorecardReviewItem({
             </p>
           </div>
         )}
+        {q.questionImageUrl && (
+          <QuestionDiagram
+            src={q.questionImageUrl}
+            alt="Question diagram"
+            className="mt-2 max-h-48 rounded-lg border border-slate-200 bg-slate-50 object-contain p-1"
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
@@ -181,6 +189,13 @@ export function ScorecardReviewItem({
                     (Your Choice)
                   </span>
                 )}
+                {opt.imageUrl && (
+                  <QuestionDiagram
+                    src={opt.imageUrl}
+                    alt={`Option ${getNeetOptionLabel(opt.label, optIdx)} diagram`}
+                    className="mt-1.5 max-h-36 rounded-md border border-slate-200 bg-white object-contain p-1"
+                  />
+                )}
               </div>
               {isTheCorrectOne && (
                 <CheckCircle2 className="size-4 shrink-0 self-center text-emerald-600" />
@@ -193,7 +208,7 @@ export function ScorecardReviewItem({
         })}
       </div>
 
-      {(q.solutionEn || q.solutionTa) && (
+      {(q.solutionEn || q.solutionTa || q.solutionImageUrl) && (
         <div className="space-y-2.5 border-t border-slate-100 pt-2">
           <div className="flex items-center justify-between">
             <button
@@ -246,6 +261,13 @@ export function ScorecardReviewItem({
                     </p>
                   )}
                 </div>
+              )}
+              {q.solutionImageUrl && (
+                <QuestionDiagram
+                  src={q.solutionImageUrl}
+                  alt="Solution diagram"
+                  className="mt-2 max-h-52 rounded-lg border border-amber-200 bg-white object-contain p-1"
+                />
               )}
             </div>
           )}

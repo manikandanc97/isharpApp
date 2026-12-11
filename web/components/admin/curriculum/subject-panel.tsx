@@ -27,10 +27,10 @@ interface SubjectPanelProps {
   subjects: CurriculumSubject[];
   selectedSubjectId: string;
   onSelectSubject: (subjectId: string) => void;
-  onAddSubject: (data: SubjectFormData) => void;
-  onEditSubject: (subjectId: string, data: Partial<SubjectFormData>) => void;
-  onReorder: (subjectId: string, direction: "up" | "down") => void;
-  onDeleteSubject: (subjectId: string) => void;
+  onAddSubject: (data: SubjectFormData) => Promise<void> | void;
+  onEditSubject: (subjectId: string, data: Partial<SubjectFormData>) => Promise<void> | void;
+  onReorder: (subjectId: string, direction: "up" | "down") => Promise<void> | void;
+  onDeleteSubject: (subjectId: string) => Promise<void> | void;
   className?: string;
 }
 
@@ -245,7 +245,7 @@ export function SubjectPanel({
         onClose={() => setEditingSubject(null)}
         subject={editingSubject}
         onSave={(data) => {
-          if (editingSubject) onEditSubject(editingSubject.id, data);
+          if (editingSubject) return onEditSubject(editingSubject.id, data);
         }}
       />
 

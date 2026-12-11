@@ -35,8 +35,8 @@ export class DemoTestService {
   private readonly attempts: DemoAttemptService;
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly configuration: DemoTestConfigurationService,
+    prisma: PrismaService,
+    configuration: DemoTestConfigurationService,
     @Optional() visitor?: DemoVisitorService,
     @Optional() exposure?: DemoExposureService,
     @Optional() evaluation?: DemoEvaluationService,
@@ -93,6 +93,10 @@ export class DemoTestService {
       visitorId,
       allowAdminPreview,
     );
+  }
+
+  getActiveAttemptForVisitor(visitorId: string) {
+    return this.evaluation.getActiveAttemptForVisitor(visitorId);
   }
 
   saveAnswer(

@@ -36,10 +36,11 @@ export class AttemptSubmissionService {
       include: {
         assessmentTest: true,
         questions: {
+          orderBy: { position: 'asc' },
           include: {
             question: {
               include: {
-                options: true,
+                options: { orderBy: { position: 'asc' } },
                 courseSubject: { include: { subject: true } },
               },
             },
@@ -66,8 +67,47 @@ export class AttemptSubmissionService {
         Math.round((now.getTime() - attempt.startedAt.getTime()) / 1000),
       );
 
-    await this.evaluateAndFinalizeAttempt(attempt, now, durationSeconds);
-    return this.getAttemptResult(profileId, attemptId);
+    const finalized = await this.evaluateAndFinalizeAttempt(
+      attempt,
+      now,
+      durationSeconds,
+    );
+    if (
+      !finalized ||
+      !attempt.assessmentTest?.id ||
+      !attempt.assessmentTest?.code
+    ) {
+      return this.getAttemptResult(profileId, attemptId);
+    }
+
+    const evaluatedAnswersByQ = new Map(
+      finalized.evaluation.answers.map((a) => [a.questionId, a]),
+    );
+    const existingAnswersByQ = new Map(
+      attempt.answers.map((a) => [a.questionId, a]),
+    );
+    const mergedAnswers = attempt.questions.map((aq) => {
+      const existing = existingAnswersByQ.get(aq.questionId);
+      const evalAns = evaluatedAnswersByQ.get(aq.questionId);
+      return {
+        questionId: aq.questionId,
+        selectedOptionId: existing?.selectedOptionId ?? null,
+        isCorrect: evalAns?.isCorrect ?? false,
+        marksAwarded: evalAns?.marksAwarded ?? 0,
+      };
+    });
+
+    return formatAttemptResultResponse({
+      attemptId: attempt.id,
+      assessmentTest: attempt.assessmentTest,
+      attempt: {
+        ...attempt,
+        status: TestAttemptStatus.EVALUATED,
+        answers: mergedAnswers,
+      },
+      ...finalized.evaluation,
+      calculatedAt: now,
+    });
   }
 
   async autoSubmitExpiredAttempt(attemptId: string) {
@@ -76,10 +116,11 @@ export class AttemptSubmissionService {
       include: {
         assessmentTest: true,
         questions: {
+          orderBy: { position: 'asc' },
           include: {
             question: {
               include: {
-                options: true,
+                options: { orderBy: { position: 'asc' } },
                 courseSubject: { include: { subject: true } },
               },
             },
@@ -176,6 +217,7 @@ export class AttemptSubmissionService {
             marksAwarded: a.marksAwarded,
             isVisited: true,
           })),
+          skipDuplicates: true,
         });
       }
 
@@ -195,8 +237,9 @@ export class AttemptSubmissionService {
         status: TestAttemptStatus.EVALUATED,
         submittedAt: submittedAt.toISOString(),
         showResultsImmediately: attempt.assessmentTest.showResultsImmediately,
+        evaluation,
       };
-    });
+    }, { timeout: 20_000, maxWait: 10_000 });
   }
 
   async getAttemptResult(profileId: string | null, attemptId: string) {

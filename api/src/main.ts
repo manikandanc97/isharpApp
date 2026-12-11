@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { json, urlencoded } from 'express';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
+import { SanitizeBodyPipe } from './common/pipes/sanitize-body.pipe.js';
 import { createCorsOptions } from './cors.js';
 
 async function bootstrap() {
@@ -17,6 +18,23 @@ async function bootstrap() {
   }
   app.use(json({ limit: '5mb' }));
   app.use(urlencoded({ extended: true, limit: '5mb' }));
+  app.use((_req: unknown, res: { setHeader: (name: string, value: string) => void; removeHeader?: (name: string) => void }, next: () => void) => {
+    res.removeHeader?.('X-Powered-By');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
+    next();
+  });
+  app.useGlobalPipes(new SanitizeBodyPipe());
   app.useGlobalFilters(new AllExceptionsFilter());
   app.enableCors(createCorsOptions());
   app.enableShutdownHooks();
@@ -27,7 +45,7 @@ async function bootstrap() {
     server.headersTimeout = 35_000;
   }
 
-  const port = Number(process.env.PORT || 3000);
+  const port = Number(process.env.PORT || 4001);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
     throw new Error(`Invalid PORT environment variable: ${process.env.PORT}`);
   }

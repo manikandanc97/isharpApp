@@ -29,6 +29,12 @@ async function proxy(
         cache: 'no-store',
       },
     );
+    if (payload === undefined) {
+      return new Response(null, {
+        status: 204,
+        headers: { 'Cache-Control': 'no-store, private' },
+      });
+    }
     return Response.json(payload, {
       headers: { 'Cache-Control': 'no-store, private' },
     });

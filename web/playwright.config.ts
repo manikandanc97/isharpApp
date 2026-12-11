@@ -5,13 +5,11 @@ export default defineConfig({
   timeout: 45_000,
   retries: 0,
   use: {
-    baseURL: process.env.E2E_BASE_URL || 'http://localhost:3210',
+    baseURL: process.env.E2E_BASE_URL || 'http://localhost:3000',
     headless: true,
-    launchOptions: {
-      executablePath:
-        process.env.PLAYWRIGHT_CHROME_PATH ||
-        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    },
+    launchOptions: process.env.PLAYWRIGHT_CHROME_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROME_PATH }
+      : undefined,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },

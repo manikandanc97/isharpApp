@@ -47,7 +47,7 @@ export class TestSeriesCrudService {
     academicYear?: string;
     search?: string;
   }) {
-    await this.categories.getCategories().catch(() => undefined);
+    const categories = await this.categories.getCategories().catch(() => []);
 
     const where: Record<string, unknown> = {};
     if (filters.categoryId && filters.categoryId !== 'ALL') {
@@ -69,7 +69,7 @@ export class TestSeriesCrudService {
     }
 
     const now = new Date();
-    const [series, stats, categories] = await Promise.all([
+    const [series, stats] = await Promise.all([
       this.prisma.testSeries.findMany({
         where,
         include: {
@@ -97,10 +97,6 @@ export class TestSeriesCrudService {
         orderBy: [{ updatedAt: 'desc' }],
       }),
       this.getOverviewStats(),
-      this.prisma.testSeriesCategory.findMany({
-        where: { isActive: true },
-        orderBy: { position: 'asc' },
-      }),
     ]);
 
     return {

@@ -5,13 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
-  buildOAuthCallbackUrl,
   OAUTH_POPUP_CHANNEL,
   OAUTH_POPUP_COOKIE,
-  OAUTH_POPUP_RESULT_KEY,
   oauthStatusMessages,
 } from '@/lib/oauth-flow';
-import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
 function setPopupCookie(enabled: boolean) {
@@ -79,16 +76,6 @@ export function GoogleSignInButton({
       finish(event.data);
     }
 
-    function onStorage(event: StorageEvent) {
-      if (event.key !== OAUTH_POPUP_RESULT_KEY || !event.newValue) return;
-      try {
-        const result: unknown = JSON.parse(event.newValue);
-        if (isOAuthPopupResult(result)) finish(result);
-      } catch {
-        // Ignore malformed cross-tab messages.
-      }
-    }
-
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
@@ -102,21 +89,33 @@ export function GoogleSignInButton({
     }
 
     window.addEventListener('message', onMessage);
-    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('message', onMessage);
-      window.removeEventListener('storage', onStorage);
       channel?.close();
       stopWatchingPopup();
     };
   }, [router]);
+
+  async function requestGoogleOAuthUrl(): Promise<string> {
+    const response = await fetch('/api/auth/oauth/google', {
+      method: 'POST',
+      cache: 'no-store',
+    });
+    const payload = (await response.json().catch(() => null)) as {
+      url?: string;
+      message?: string;
+    } | null;
+    if (!response.ok || !payload?.url) {
+      throw new Error(payload?.message || 'Google sign-in URL was not returned.');
+    }
+    return payload.url;
+  }
 
   async function signIn() {
     handledRef.current = false;
     setLoading(true);
     onErrorRef.current?.('');
 
-    const redirectTo = buildOAuthCallbackUrl(window.location.origin);
     const width = 520;
     const height = 680;
     const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
@@ -130,12 +129,8 @@ export function GoogleSignInButton({
     if (!popup) {
       setPopupCookie(false);
       try {
-        const supabase = createClient();
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: { redirectTo },
-        });
-        if (error) throw error;
+        const url = await requestGoogleOAuthUrl();
+        window.location.assign(url);
       } catch (error) {
         onErrorRef.current?.(
           error instanceof Error
@@ -150,18 +145,8 @@ export function GoogleSignInButton({
     setPopupCookie(true);
     popupRef.current = popup;
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo,
-          skipBrowserRedirect: true,
-        },
-      });
-      if (error) throw error;
-      if (!data.url) throw new Error('Google sign-in URL was not returned.');
-
-      popup.location.replace(data.url);
+      const url = await requestGoogleOAuthUrl();
+      popup.location.replace(url);
       closeWatcherRef.current = setInterval(() => {
         if (!popup.closed) return;
         stopWatchingPopup();

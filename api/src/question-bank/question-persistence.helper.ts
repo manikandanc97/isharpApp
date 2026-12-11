@@ -10,6 +10,9 @@ import {
   type QuestionFingerprints,
 } from './question-duplicate-detection.service.js';
 import {
+  normalizeStoredQuestionMediaRef,
+} from './question-media-path.util.js';
+import {
   DIFFICULTIES,
   enumValue,
   httpUrl,
@@ -32,6 +35,7 @@ export type QuestionSavePolicy = {
   courseSubjectCache?: Map<string, any>;
   duplicateService?: QuestionDuplicateDetectionService;
   precomputedFingerprints?: QuestionFingerprints;
+  precheckedDbFingerprints?: boolean;
   requireVerifiedImages?: boolean;
 };
 
@@ -86,18 +90,16 @@ export async function persistQuestionRecord(
   const difficulty = enumValue(input.difficulty, DIFFICULTIES, 'MEDIUM');
   const textEn = str(input.textEn, 'textEn');
   const textTa = str(input.textTa, 'textTa');
-  const questionImageUrl = httpUrl(
-    input.questionImageUrl,
-    'questionImageUrl',
+  const questionImageUrl = normalizeStoredQuestionMediaRef(
+    httpUrl(input.questionImageUrl, 'questionImageUrl'),
   );
   if (!textEn && !textTa && !questionImageUrl) {
     throw new BadRequestException('Question text or image is required');
   }
   const solutionEn = str(input.solutionEn, 'solutionEn');
   const solutionTa = str(input.solutionTa, 'solutionTa');
-  const solutionImageUrl = httpUrl(
-    input.solutionImageUrl,
-    'solutionImageUrl',
+  const solutionImageUrl = normalizeStoredQuestionMediaRef(
+    httpUrl(input.solutionImageUrl, 'solutionImageUrl'),
   );
   if (!solutionEn && !solutionTa && !solutionImageUrl) {
     throw new BadRequestException('Solution text or image is required');
@@ -145,7 +147,9 @@ export async function persistQuestionRecord(
           : rawLabel || String(index + 1);
       const optionTextEn = str(option.textEn, `${label} textEn`);
       const optionTextTa = str(option.textTa, `${label} textTa`);
-      const imageUrl = httpUrl(option.imageUrl, `${label} imageUrl`);
+      const imageUrl = normalizeStoredQuestionMediaRef(
+        httpUrl(option.imageUrl, `${label} imageUrl`),
+      );
       if (!optionTextEn && !optionTextTa && !imageUrl) {
         throw new BadRequestException(
           `Option ${label} needs text or an image`,
@@ -297,6 +301,7 @@ export async function persistQuestionRecord(
           options,
           optionImageHashes,
           fingerprints,
+          skipFingerprintsAndExternalId: Boolean(savePolicy.precheckedDbFingerprints),
         });
         if (duplicateResult) return duplicateResult;
       } else {
@@ -445,10 +450,12 @@ export async function persistQuestionRecord(
           }
         }
       } else {
-        await tx.questionOption.deleteMany({
-          where: { questionId: question.id },
-        });
-        if (type !== 'NUMERICAL') {
+        if (existing) {
+          await tx.questionOption.deleteMany({
+            where: { questionId: question.id },
+          });
+        }
+        if (type !== 'NUMERICAL' && options.length > 0) {
           await tx.questionOption.createMany({
             data: options.map((option) => ({
               questionId: question.id,
@@ -475,7 +482,9 @@ export async function persistQuestionRecord(
         ...saved,
         importMeta: { createdChapter },
       };
-    });
+    },
+    { timeout: 20_000, maxWait: 10_000 },
+  );
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

@@ -13,6 +13,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { config as loadDotenv } from 'dotenv';
 import { Pool } from 'pg';
 import { normalizeDatabaseConnectionString } from '../src/prisma/prisma.service.js';
 
@@ -266,6 +267,12 @@ export async function verifyIsolatedDatabaseConnection(
 }
 
 async function main() {
+  for (const file of ['.env.test', '.env.test.local']) {
+    const filePath = path.resolve(process.cwd(), file);
+    if (fs.existsSync(filePath)) {
+      loadDotenv({ path: filePath, override: true });
+    }
+  }
   const identity = await verifyIsolatedDatabaseConnection();
   console.log(
     `[verify-isolated-db] Verified isolated target: mode=${identity.mode} ref=${identity.projectRef ?? 'local'} db=${identity.database} host=${identity.host}:${identity.port}`,

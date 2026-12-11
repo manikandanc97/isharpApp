@@ -41,6 +41,16 @@ export function validateEnv(
         'Environment validation failed: DEMO_OTP_SECRET (min 16 chars) is required in production',
       );
     }
+
+    const internalAuthSecret =
+      typeof config.INTERNAL_AUTH_AUDIT_SECRET === 'string'
+        ? config.INTERNAL_AUTH_AUDIT_SECRET.trim()
+        : '';
+    if (internalAuthSecret.length < 32) {
+      throw new Error(
+        'Environment validation failed: INTERNAL_AUTH_AUDIT_SECRET (min 32 chars) is required in production',
+      );
+    }
   }
 
   for (const key of ['DATABASE_POOL_MAX', 'DATABASE_POOL_MIN'] as const) {

@@ -19,7 +19,7 @@ interface ChapterDialogProps {
   chapter?: CurriculumChapter | null;
   subjectName: string;
   defaultPosition?: number;
-  onSave: (data: ChapterFormData) => void;
+  onSave: (data: ChapterFormData) => Promise<void> | void;
 }
 
 export function ChapterDialog({
@@ -59,21 +59,33 @@ function ChapterDialogForm({
   const [description, setDescription] = useState(chapter?.description || "");
   const [isActive, setIsActive] = useState(chapter?.isActive ?? true);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!title.trim()) {
       setError("Chapter title is required");
       return;
     }
 
-    onSave({
-      title: title.trim(),
-      position: Number(position) || 1,
-      description: description.trim() || undefined,
-      isActive,
-    });
-    onClose();
+    setError("");
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        position: Number(position) || 1,
+        description: description.trim() || undefined,
+        isActive,
+      });
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save chapter",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -179,10 +191,17 @@ function ChapterDialogForm({
             <Button
               type="submit"
               size="sm"
+              disabled={saving}
               className="rounded-full bg-brand-navy hover:bg-brand-navy/90 text-white gap-1.5 shadow-xs"
             >
               {isEditing ? <Save className="size-3.5" /> : <Plus className="size-3.5" />}
-              <span>{isEditing ? "Save Chapter" : "Add Chapter"}</span>
+              <span>
+                {saving
+                  ? "Saving..."
+                  : isEditing
+                  ? "Save Chapter"
+                  : "Add Chapter"}
+              </span>
             </Button>
           </DialogFooter>
         </form>

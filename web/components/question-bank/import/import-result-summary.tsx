@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { downloadBlob } from "@/lib/download";
+import { escapeCsvCell } from "@/lib/spreadsheet-sanitize";
 import type { ImportReport } from "../types";
 import { AnimatedCount } from "./import-progress-panel";
 
@@ -51,16 +52,16 @@ export function ImportResultSummary({
       "Reason / Error",
     ];
     const rows = importReport.results.map((r) => [
-      r.row,
-      r.externalId || "",
-      r.status,
-      r.duplicateCategory || "",
-      r.duplicateType || "",
-      r.matchedId || "",
-      `"${(r.reason || r.error || "").replace(/"/g, '""')}"`,
+      escapeCsvCell(r.row),
+      escapeCsvCell(r.externalId || ""),
+      escapeCsvCell(r.status),
+      escapeCsvCell(r.duplicateCategory || ""),
+      escapeCsvCell(r.duplicateType || ""),
+      escapeCsvCell(r.matchedId || ""),
+      escapeCsvCell(r.reason || r.error || ""),
     ]);
     const csvContent = [
-      headers.join(","),
+      headers.map(escapeCsvCell).join(","),
       ...rows.map((e) => e.join(",")),
     ].join("\n");
     downloadBlob(

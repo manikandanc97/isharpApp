@@ -18,6 +18,7 @@ import {
   type QuestionFingerprintInput,
   type QuestionFingerprints,
 } from './question-fingerprint.util.js';
+import { extractQuestionMediaPath } from './question-media-path.util.js';
 
 export {
   calculateOptionContentHash,
@@ -130,7 +131,7 @@ export class QuestionDuplicateDetectionService {
 
       if (trimmed.startsWith('/uploads/question-media/')) {
         const relativePart = trimmed.replace('/uploads/question-media/', '');
-        const candidatePaths = [
+        const baseDirs = [
           path.resolve(
             process.cwd(),
             '..',
@@ -138,18 +139,16 @@ export class QuestionDuplicateDetectionService {
             'public',
             'uploads',
             'question-media',
-            relativePart,
           ),
-          path.resolve(
-            process.cwd(),
-            'public',
-            'uploads',
-            'question-media',
-            relativePart,
-          ),
+          path.resolve(process.cwd(), 'public', 'uploads', 'question-media'),
         ];
 
-        for (const candidate of candidatePaths) {
+        for (const baseDir of baseDirs) {
+          const candidate = path.resolve(baseDir, relativePart);
+          if (!candidate.startsWith(`${baseDir}${path.sep}`)) {
+            this.logger.warn(`Blocked path traversal in local image path: ${trimmed}`);
+            return null;
+          }
           try {
             const buffer = await fs.readFile(candidate);
             const ext = path.extname(candidate).toLowerCase();
@@ -166,6 +165,43 @@ export class QuestionDuplicateDetectionService {
             continue;
           }
         }
+      }
+
+      const canonicalStoragePath = extractQuestionMediaPath(
+        trimmed,
+        process.env.QUESTION_MEDIA_BUCKET?.trim() || 'question-media',
+      );
+      if (canonicalStoragePath) {
+        const baseUrl = process.env.SUPABASE_URL?.trim().replace(/\/$/, '');
+        const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+        const bucket =
+          process.env.QUESTION_MEDIA_BUCKET?.trim() || 'question-media';
+        if (baseUrl && serviceKey) {
+          try {
+            const res = await fetch(
+              `${baseUrl}/storage/v1/object/authenticated/${bucket}/${canonicalStoragePath}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${serviceKey}`,
+                  apikey: serviceKey,
+                },
+                signal: AbortSignal.timeout(4_000),
+              },
+            );
+            if (res.ok) {
+              const buffer = Buffer.from(await res.arrayBuffer());
+              const mimeType =
+                res.headers.get('content-type')?.split(';')[0].trim() ||
+                'image/png';
+              const hash = hashImageBytes(buffer, mimeType);
+              this.setCachedImageHash(trimmed, hash);
+              return hash;
+            }
+          } catch {
+            // Fall through to null
+          }
+        }
+        return null;
       }
 
       if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
@@ -235,7 +271,11 @@ export class QuestionDuplicateDetectionService {
     const isMockedFetch =
       typeof globalThis.fetch === 'function' && 'mock' in globalThis.fetch;
 
-    if (pinnedIp && !isMockedFetch) {
+    if (!isMockedFetch) {
+      if (!pinnedIp) {
+        this.logger.warn(`Blocked remote image fetch without resolved IP: ${parsedUrl.hostname}`);
+        return null;
+      }
       return this.fetchWithPinnedIp(parsedUrl, pinnedIp, reqHeaders, maxBytes);
     }
 

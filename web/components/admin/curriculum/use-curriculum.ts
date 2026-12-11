@@ -1,51 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/components/admin/admin-api";
 import type { Course } from "@/components/admin/admin-types";
 import type {
   ChapterFormData,
   CurriculumChapter,
-  CurriculumSubject,
   SubjectFormData,
+  TopicFormData,
 } from "./curriculum-types";
-import { useCurriculumTopics } from "./use-curriculum-topics";
 import {
   buildInitialChaptersMap,
   buildInitialSubjects,
-  loadCachedCurriculum,
+  loadLegacyCurriculumDraft,
+  loadSelectedSubjectPreference,
   reorderItemsWithPosition,
-  syncSubjectChapterCounts,
+  saveSelectedSubjectPreference,
   type CurriculumStoragePayload,
 } from "./curriculum-mutations";
-import { generateDefaultTopicsForChapter } from "./topic-catalog";
 
-export function useCurriculum(course: Course) {
-  const storageKey = `isharp_curriculum_v2_${course.id}`;
-  const [initialCache] = useState<CurriculumStoragePayload | null>(() =>
-    loadCachedCurriculum(storageKey),
+export function useCurriculum(
+  course: Course,
+  onRefresh?: () => Promise<void> | void,
+) {
+  const subjects = useMemo(() => buildInitialSubjects(course), [course]);
+  const chaptersBySubject = useMemo(
+    () => buildInitialChaptersMap(course),
+    [course],
   );
 
-  const [subjects, setSubjects] = useState<CurriculumSubject[]>(() => {
-    if (initialCache?.subjects?.length) return initialCache.subjects;
-    return buildInitialSubjects(course);
-  });
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
+    () =>
+      loadSelectedSubjectPreference(course.id) ||
+      course.courseSubjects[0]?.subject.id ||
+      "",
+  );
+  const [mutating, setMutating] = useState(false);
+  const mutatingRef = useRef(false);
 
-  const [chaptersBySubject, setChaptersBySubject] = useState<
-    Record<string, CurriculumChapter[]>
-  >(() => {
-    if (
-      initialCache?.chapters &&
-      Object.keys(initialCache.chapters).length > 0
-    ) {
-      return initialCache.chapters;
-    }
-    return buildInitialChaptersMap(course);
-  });
-
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(() => {
-    if (initialCache?.selectedSubjectId) return initialCache.selectedSubjectId;
-    return course.courseSubjects[0]?.subject.id || "";
-  });
+  const [legacyDraft] = useState<CurriculumStoragePayload | null>(() =>
+    loadLegacyCurriculumDraft(course.id),
+  );
+  const [legacyDismissed, setLegacyDismissed] = useState(false);
 
   const validSelectedSubjectId =
     subjects.length > 0 && !subjects.some((s) => s.id === selectedSubjectId)
@@ -53,23 +49,17 @@ export function useCurriculum(course: Course) {
       : selectedSubjectId;
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const payload: CurriculumStoragePayload = {
-        subjects,
-        chapters: chaptersBySubject,
-        selectedSubjectId: validSelectedSubjectId,
-      };
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-    } catch {
-      // Ignore quota errors
+    if (validSelectedSubjectId) {
+      saveSelectedSubjectPreference(course.id, validSelectedSubjectId);
     }
-  }, [subjects, chaptersBySubject, validSelectedSubjectId, storageKey]);
+  }, [course.id, validSelectedSubjectId]);
 
   const selectedSubject = useMemo(
     () =>
-      subjects.find((s) => s.id === selectedSubjectId) || subjects[0] || null,
-    [subjects, selectedSubjectId],
+      subjects.find((s) => s.id === validSelectedSubjectId) ||
+      subjects[0] ||
+      null,
+    [subjects, validSelectedSubjectId],
   );
 
   const activeChapters = useMemo(() => {
@@ -77,206 +67,283 @@ export function useCurriculum(course: Course) {
     return chaptersBySubject[selectedSubject.id] || [];
   }, [selectedSubject, chaptersBySubject]);
 
-  const addSubject = useCallback(
-    (data: SubjectFormData) => {
-      const newSubjectId = `subj-${Date.now().toString(36)}`;
-      const newSubject: CurriculumSubject = {
-        id: newSubjectId,
-        courseSubjectId: `cs-${Date.now().toString(36)}`,
-        code: data.code.trim().toUpperCase(),
-        name: data.name.trim(),
-        description: data.description?.trim() || null,
-        position: subjects.length + 1,
-        isActive: data.isActive ?? true,
-        chaptersCount: 0,
-      };
-
-      setSubjects((prev) => [...prev, newSubject]);
-      setChaptersBySubject((prev) => ({ ...prev, [newSubjectId]: [] }));
-      setSelectedSubjectId(newSubjectId);
-      return newSubject;
+  const runMutation = useCallback(
+    async <T>(work: () => Promise<T>): Promise<T> => {
+      if (mutatingRef.current) {
+        throw new Error("Another curriculum update is already in progress.");
+      }
+      mutatingRef.current = true;
+      setMutating(true);
+      try {
+        const result = await work();
+        await onRefresh?.();
+        return result;
+      } finally {
+        mutatingRef.current = false;
+        setMutating(false);
+      }
     },
-    [subjects.length],
+    [onRefresh],
+  );
+
+  const addSubject = useCallback(
+    async (data: SubjectFormData) => {
+      return runMutation(async () => {
+        const created = await api<{
+          id: string;
+          subject: { id: string };
+        }>(`courses/${course.id}/subjects`, {
+          method: "POST",
+          body: JSON.stringify({
+            code: data.code.trim().toUpperCase(),
+            name: data.name.trim(),
+            description: data.description?.trim() || null,
+            isActive: data.isActive ?? true,
+          }),
+        });
+        setSelectedSubjectId(created.subject.id);
+        return created;
+      });
+    },
+    [course.id, runMutation],
   );
 
   const editSubject = useCallback(
-    (subjectId: string, data: Partial<SubjectFormData>) => {
-      setSubjects((prev) =>
-        prev.map((sub) =>
-          sub.id !== subjectId
-            ? sub
-            : {
-                ...sub,
-                name: data.name !== undefined ? data.name.trim() : sub.name,
-                code:
-                  data.code !== undefined
-                    ? data.code.trim().toUpperCase()
-                    : sub.code,
-                description:
-                  data.description !== undefined
-                    ? data.description.trim() || null
-                    : sub.description,
-                isActive:
-                  data.isActive !== undefined ? data.isActive : sub.isActive,
-              },
-        ),
-      );
+    async (subjectId: string, data: Partial<SubjectFormData>) => {
+      const target = subjects.find((s) => s.id === subjectId);
+      if (!target) throw new Error("Subject not found");
+      return runMutation(async () => {
+        if (data.name !== undefined || data.description !== undefined) {
+          await api(`subjects/${subjectId}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+              ...(data.description !== undefined
+                ? { description: data.description.trim() || null }
+                : {}),
+            }),
+          });
+        }
+        if (data.isActive !== undefined && data.isActive !== target.isActive) {
+          await api(`course-subjects/${target.courseSubjectId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ isActive: data.isActive }),
+          });
+        }
+      });
     },
-    [],
+    [runMutation, subjects],
   );
 
-  const toggleSubjectActive = useCallback((subjectId: string) => {
-    setSubjects((prev) =>
-      prev.map((sub) =>
-        sub.id === subjectId ? { ...sub, isActive: !sub.isActive } : sub,
-      ),
-    );
-  }, []);
-
   const reorderSubject = useCallback(
-    (subjectId: string, direction: "up" | "down") => {
-      setSubjects((prev) =>
-        reorderItemsWithPosition(prev, subjectId, direction),
-      );
+    async (subjectId: string, direction: "up" | "down") => {
+      const next = reorderItemsWithPosition(subjects, subjectId, direction);
+      if (next === subjects) return;
+      return runMutation(async () => {
+        await api(`courses/${course.id}/subjects/reorder`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            orderedIds: next.map((item) => item.courseSubjectId),
+          }),
+        });
+      });
     },
-    [],
+    [course.id, runMutation, subjects],
   );
 
   const deleteSubject = useCallback(
-    (subjectId: string) => {
-      setSubjects((prev) =>
-        prev
-          .filter((s) => s.id !== subjectId)
-          .map((item, idx) => ({ ...item, position: idx + 1 })),
-      );
-      setChaptersBySubject((prev) => {
-        const copy = { ...prev };
-        delete copy[subjectId];
-        return copy;
-      });
-      setSelectedSubjectId((current) => {
-        if (current === subjectId) {
-          const remaining = subjects.filter((s) => s.id !== subjectId);
-          return remaining[0]?.id || "";
-        }
-        return current;
+    async (subjectId: string) => {
+      const target = subjects.find((s) => s.id === subjectId);
+      if (!target) throw new Error("Subject not found");
+      return runMutation(async () => {
+        await api(`course-subjects/${target.courseSubjectId}`, {
+          method: "DELETE",
+        });
       });
     },
-    [subjects],
+    [runMutation, subjects],
   );
 
-  const addChapter = useCallback(
-    (subjectId: string, data: ChapterFormData) => {
-      const currentList = chaptersBySubject[subjectId] || [];
-      const newChapter: CurriculumChapter = {
-        id: `ch-${subjectId}-${Date.now().toString(36)}`,
-        title: data.title.trim(),
-        description: data.description?.trim() || null,
-        position: data.position || currentList.length + 1,
-        isActive: data.isActive ?? true,
-        courseSubjectId: subjectId,
-        topics: generateDefaultTopicsForChapter(
-          data.title.trim(),
-          currentList.length,
-        ),
-      };
-
-      setChaptersBySubject((prev) => {
-        const updatedList = [...(prev[subjectId] || []), newChapter].sort(
-          (a, b) => a.position - b.position,
-        );
-        const nextMap = { ...prev, [subjectId]: updatedList };
-        setSubjects((currSubs) => syncSubjectChapterCounts(nextMap, currSubs));
-        return nextMap;
-      });
-
-      return newChapter;
+  const findChapterById = useCallback(
+    (chapterId: string): CurriculumChapter | null => {
+      for (const list of Object.values(chaptersBySubject)) {
+        const match = list.find((c) => c.id === chapterId);
+        if (match) return match;
+      }
+      return null;
     },
     [chaptersBySubject],
   );
 
-  const editChapter = useCallback(
-    (chapterId: string, data: Partial<ChapterFormData>) => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => {
-        const updatedList = (prev[subjectId] || [])
-          .map((ch) =>
-            ch.id !== chapterId
-              ? ch
-              : {
-                  ...ch,
-                  title: data.title !== undefined ? data.title.trim() : ch.title,
-                  description:
-                    data.description !== undefined
-                      ? data.description.trim() || null
-                      : ch.description,
-                  position:
-                    data.position !== undefined ? data.position : ch.position,
-                  isActive:
-                    data.isActive !== undefined ? data.isActive : ch.isActive,
-                },
-          )
-          .sort((a, b) => a.position - b.position);
-        return { ...prev, [subjectId]: updatedList };
+  const addChapter = useCallback(
+    async (subjectId: string, data: ChapterFormData) => {
+      const targetSubject = subjects.find((s) => s.id === subjectId);
+      if (!targetSubject) throw new Error("Subject not found");
+      return runMutation(async () => {
+        return api(`course-subjects/${targetSubject.courseSubjectId}/chapters`, {
+          method: "POST",
+          body: JSON.stringify({
+            title: data.title.trim(),
+            description: data.description?.trim() || null,
+            isActive: data.isActive ?? true,
+          }),
+        });
       });
     },
-    [selectedSubject],
+    [runMutation, subjects],
+  );
+
+  const editChapter = useCallback(
+    async (chapterId: string, data: Partial<ChapterFormData>) => {
+      return runMutation(async () => {
+        await api(`chapters/${chapterId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            ...(data.title !== undefined ? { title: data.title.trim() } : {}),
+            ...(data.description !== undefined
+              ? { description: data.description.trim() || null }
+              : {}),
+            ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          }),
+        });
+      });
+    },
+    [runMutation],
   );
 
   const toggleChapterActive = useCallback(
-    (chapterId: string) => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => ({
-        ...prev,
-        [subjectId]: (prev[subjectId] || []).map((ch) =>
-          ch.id === chapterId ? { ...ch, isActive: !ch.isActive } : ch,
-        ),
-      }));
+    async (chapterId: string) => {
+      const target = findChapterById(chapterId);
+      if (!target) throw new Error("Chapter not found");
+      return runMutation(async () => {
+        await api(`chapters/${chapterId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isActive: !target.isActive }),
+        });
+      });
     },
-    [selectedSubject],
+    [findChapterById, runMutation],
   );
 
   const reorderChapter = useCallback(
-    (chapterId: string, direction: "up" | "down") => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => ({
-        ...prev,
-        [subjectId]: reorderItemsWithPosition(
-          prev[subjectId] || [],
-          chapterId,
-          direction,
-        ),
-      }));
+    async (chapterId: string, direction: "up" | "down") => {
+      let courseSubjectId = "";
+      let reordered: CurriculumChapter[] | null = null;
+      for (const list of Object.values(chaptersBySubject)) {
+        if (list.some((ch) => ch.id === chapterId)) {
+          const next = reorderItemsWithPosition(list, chapterId, direction);
+          if (next === list) return;
+          reordered = next;
+          courseSubjectId = list[0]?.courseSubjectId || "";
+          break;
+        }
+      }
+      if (!reordered || !courseSubjectId) return;
+      return runMutation(async () => {
+        await api(`course-subjects/${courseSubjectId}/chapters/reorder`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            orderedIds: reordered.map((ch) => ch.id),
+          }),
+        });
+      });
     },
-    [selectedSubject],
+    [chaptersBySubject, runMutation],
   );
 
   const deleteChapter = useCallback(
-    (chapterId: string) => {
-      if (!selectedSubject) return;
-      const subjectId = selectedSubject.id;
-      setChaptersBySubject((prev) => {
-        const renumbered = (prev[subjectId] || [])
-          .filter((ch) => ch.id !== chapterId)
-          .map((ch, idx) => ({ ...ch, position: idx + 1 }));
-        const nextMap = { ...prev, [subjectId]: renumbered };
-        setSubjects((currSubs) => syncSubjectChapterCounts(nextMap, currSubs));
-        return nextMap;
+    async (chapterId: string) => {
+      return runMutation(async () => {
+        await api(`chapters/${chapterId}`, { method: "DELETE" });
       });
     },
-    [selectedSubject],
+    [runMutation],
   );
 
-  const { addTopic, editTopic, deleteTopic, reorderTopic } =
-    useCurriculumTopics(selectedSubject, setChaptersBySubject);
+  const addTopic = useCallback(
+    async (chapterId: string, data: TopicFormData) => {
+      return runMutation(async () => {
+        return api(`chapters/${chapterId}/topics`, {
+          method: "POST",
+          body: JSON.stringify({
+            title: data.title.trim(),
+            isCovered: data.isCovered ?? true,
+          }),
+        });
+      });
+    },
+    [runMutation],
+  );
+
+  const editTopic = useCallback(
+    async (
+      _chapterId: string,
+      topicId: string,
+      data: Partial<TopicFormData>,
+    ) => {
+      return runMutation(async () => {
+        return api(`topics/${topicId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            ...(data.title !== undefined ? { title: data.title.trim() } : {}),
+            ...(data.isCovered !== undefined
+              ? { isCovered: data.isCovered }
+              : {}),
+          }),
+        });
+      });
+    },
+    [runMutation],
+  );
+
+  const deleteTopic = useCallback(
+    async (_chapterId: string, topicId: string) => {
+      return runMutation(async () => {
+        await api(`topics/${topicId}`, { method: "DELETE" });
+      });
+    },
+    [runMutation],
+  );
+
+  const reorderTopic = useCallback(
+    async (chapterId: string, topicId: string, direction: "up" | "down") => {
+      const targetChapter = findChapterById(chapterId);
+      if (!targetChapter) return;
+      const reordered = reorderItemsWithPosition(
+        targetChapter.topics,
+        topicId,
+        direction,
+      );
+      if (reordered === targetChapter.topics) return;
+      return runMutation(async () => {
+        await api(`chapters/${chapterId}/topics/reorder`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            orderedIds: reordered.map((topic) => topic.id),
+          }),
+        });
+      });
+    },
+    [findChapterById, runMutation],
+  );
+
+  const exportLegacyDraft = useCallback(() => {
+    if (!legacyDraft || typeof window === "undefined") return;
+    const blob = new Blob([JSON.stringify(legacyDraft, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `isharp-legacy-curriculum-${course.code.toLowerCase()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [course.code, legacyDraft]);
 
   const totalChaptersAcrossAllSubjects = useMemo(
     () =>
       Object.values(chaptersBySubject).reduce(
-        (acc, list) => acc + list.length,
+        (sum, list) => sum + list.length,
         0,
       ),
     [chaptersBySubject],
@@ -289,9 +356,12 @@ export function useCurriculum(course: Course) {
     setSelectedSubjectId,
     activeChapters,
     totalChaptersAcrossAllSubjects,
+    mutating,
+    hasLegacyDraft: Boolean(legacyDraft) && !legacyDismissed,
+    exportLegacyDraft,
+    dismissLegacyNotice: () => setLegacyDismissed(true),
     addSubject,
     editSubject,
-    toggleSubjectActive,
     reorderSubject,
     deleteSubject,
     addChapter,

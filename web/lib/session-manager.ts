@@ -18,6 +18,29 @@ export type SessionExpiredOptions = {
 const BROADCAST_CHANNEL_NAME = 'isharp_auth_broadcast';
 
 /**
+ * Safely removes obsolete sensitive auth keys from browser storage without
+ * logging their values and without touching legacy curriculum drafts.
+ */
+export function clearLegacySensitiveStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem('supabase.auth.token');
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && /^sb-.*-auth-token/.test(key)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Non-critical
+  }
+}
+
+/**
  * Proactively triggers automatic session logout and redirects to the canonical login screen
  * without exposing session reason or returnUrl in browser-visible URLs.
  */
@@ -56,19 +79,10 @@ export async function handleSessionExpired(options: SessionExpiredOptions = {}) 
     // Non-critical fallback
   }
 
-  // Clear local storage markers
+  // Clear obsolete local storage auth markers
+  clearLegacySensitiveStorage();
   try {
-    window.localStorage.removeItem('supabase.auth.token');
     window.sessionStorage.clear();
-  } catch {
-    // Non-critical
-  }
-
-  // Invalidate Supabase client session
-  try {
-    const { createClient } = await import('@/lib/supabase/client');
-    const supabase = createClient();
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   } catch {
     // Non-critical
   }

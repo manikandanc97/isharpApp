@@ -3,7 +3,7 @@
 The repository contains two applications:
 
 - `web/`: Next.js App Router frontend on `http://localhost:3000`
-- `api/`: NestJS API on `http://localhost:3001`
+- `api/`: NestJS API on `http://localhost:4001`
 
 ## Environment
 
@@ -34,7 +34,7 @@ npm.cmd run dev
 ```
 
 Open `http://localhost:3000`. The footer reports loading, connected, or error
-state for the NestJS `GET http://localhost:3001/api/health` endpoint through
+state for the NestJS `GET http://localhost:4001/api/health` endpoint through
 the frontend's same-origin `GET /api/health` route.
 
 ## Authentication
@@ -51,7 +51,7 @@ provided role labels are never used for authorization.
 Use these exact names. Values below are placeholders only:
 
 ```dotenv
-API_BASE_URL=http://localhost:3001
+API_BASE_URL=http://localhost:4001
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<public-anon-or-publishable-key>
 ```
