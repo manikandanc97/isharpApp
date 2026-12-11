@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { AuthUser } from '../auth/auth-user.js';
 import { AdminService } from './admin.service.js';
 
-const adminActor = {
-  id: 'auth-admin-1',
+const adminActor: AuthUser = {
+  authUserId: 'auth-admin-1',
   profileId: '00000000-0000-4000-8000-000000000001',
   email: 'admin@example.com',
   roles: ['ADMIN'],
