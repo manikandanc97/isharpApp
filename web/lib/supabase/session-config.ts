@@ -3,11 +3,22 @@ import { AUTH_REDIRECT_TTL_SECONDS } from '../auth-redirect';
 export const AUTH_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 export const authCookieOptions = {
+  httpOnly: true,
   maxAge: AUTH_SESSION_MAX_AGE_SECONDS,
   sameSite: 'lax' as const,
   secure: process.env.NODE_ENV === 'production',
   path: '/',
 };
+
+export function getAuthCookieOptions(secure: boolean) {
+  return {
+    ...authCookieOptions,
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure,
+    path: '/',
+  };
+}
 
 export function isSecureCookieContext(request?: {
   nextUrl?: { protocol?: string };

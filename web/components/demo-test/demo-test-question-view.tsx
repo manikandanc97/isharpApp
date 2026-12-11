@@ -3,6 +3,7 @@
 import { Clock } from "lucide-react";
 import { ExamQuestionNavFooter } from "@/components/shared/examination/exam-question-nav-footer";
 import { BilingualQuestionText } from "@/components/shared/questions/bilingual-question-text";
+import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
 import { Badge } from "@/components/ui/badge";
 import { formatTime } from "./demo-test-calculator";
 import {
@@ -95,6 +96,14 @@ export function DemoTestQuestionView({
           }
         />
 
+        {currentQuestion.questionImageUrl && (
+          <QuestionDiagram
+            src={currentQuestion.questionImageUrl}
+            alt="Question diagram"
+            className="max-h-60 rounded-xl border border-slate-200 bg-slate-50 object-contain p-2"
+          />
+        )}
+
         {/* Options List */}
         <div className="mt-4 space-y-2.5">
           {currentQuestion.options.map((opt, optIdx) => {
@@ -143,6 +152,13 @@ export function DemoTestQuestionView({
                         {opt.textEn}
                       </p>
                     </div>
+                  )}
+                  {opt.imageUrl && (
+                    <QuestionDiagram
+                      src={opt.imageUrl}
+                      alt={`Option ${getNeetOptionLabel(opt.label, optIdx)} diagram`}
+                      className="mt-1.5 max-h-40 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
                   )}
                 </div>
               </label>

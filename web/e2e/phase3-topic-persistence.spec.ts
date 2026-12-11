@@ -107,8 +107,8 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
       // 1. Admin A opens /admin/courses, selects the new subject, and opens TopicManagementDialog
       await signInAsAdmin(pageA, 'e2e.admin.a@example.com');
       await pageA.goto('/admin/courses', { waitUntil: 'domcontentloaded' });
-      await expect(pageA.getByText(subjectName).first()).toBeVisible({ timeout: 20_000 });
-      await pageA.getByText(subjectName).first().click();
+      await expect(pageA.getByText(subjectName).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
+      await pageA.getByText(subjectName).locator('visible=true').first().click();
 
       const chapterRowA = pageA.locator('tr', { hasText: chapterTitle });
       await expect(chapterRowA).toBeVisible({ timeout: 15_000 });
@@ -153,8 +153,8 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
       // 6. Admin B signs in and verifies persistence, then clears localStorage and reloads
       await signInAsAdmin(pageB, 'e2e.admin.b@example.com');
       await pageB.goto('/admin/courses', { waitUntil: 'domcontentloaded' });
-      await expect(pageB.getByText(subjectName).first()).toBeVisible({ timeout: 20_000 });
-      await pageB.getByText(subjectName).first().click();
+      await expect(pageB.getByText(subjectName).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
+      await pageB.getByText(subjectName).locator('visible=true').first().click();
 
       const chapterRowB = pageB.locator('tr', { hasText: chapterTitle });
       await expect(chapterRowB).toBeVisible({ timeout: 15_000 });
@@ -170,8 +170,8 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
       // Clear localStorage and reload Admin B
       await pageB.evaluate(() => localStorage.clear());
       await pageB.reload({ waitUntil: 'domcontentloaded' });
-      await expect(pageB.getByText(subjectName).first()).toBeVisible({ timeout: 20_000 });
-      await pageB.getByText(subjectName).first().click();
+      await expect(pageB.getByText(subjectName).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
+      await pageB.getByText(subjectName).locator('visible=true').first().click();
       await pageB
         .locator('tr', { hasText: chapterTitle })
         .getByRole('button', { name: /topics|manage/i })
@@ -186,8 +186,8 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
       await expect(dialogA.getByText(topic2Title)).toHaveCount(0, { timeout: 10_000 });
 
       await pageB.reload({ waitUntil: 'domcontentloaded' });
-      await expect(pageB.getByText(subjectName).first()).toBeVisible({ timeout: 20_000 });
-      await pageB.getByText(subjectName).first().click();
+      await expect(pageB.getByText(subjectName).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
+      await pageB.getByText(subjectName).locator('visible=true').first().click();
       await pageB
         .locator('tr', { hasText: chapterTitle })
         .getByRole('button', { name: /topics|manage/i })

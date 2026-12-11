@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { AuditLogModule } from './audit-logs/audit-log.module.js';
 import { AccessModule } from './access/access.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
@@ -32,6 +33,7 @@ const isTestEnv =
       validate: validateEnv,
     }),
     PrismaModule,
+    RateLimitModule,
     AuditLogModule,
     AccessModule,
     ProfilesModule,

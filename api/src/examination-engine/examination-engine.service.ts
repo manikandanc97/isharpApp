@@ -21,7 +21,7 @@ export class ExaminationEngineService {
   private readonly recalculation: ResultRecalculationService;
 
   constructor(
-    private readonly prisma: PrismaService,
+    prisma: PrismaService,
     @Optional() lifecycle?: AttemptLifecycleService,
     @Optional() submission?: AttemptSubmissionService,
     @Optional() recalculation?: ResultRecalculationService,

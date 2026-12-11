@@ -1,4 +1,8 @@
 import type { Course } from "@/components/admin/admin-types";
+import {
+  readUiPreference,
+  writeUiPreference,
+} from "@/lib/browser-storage-allowlist";
 import type {
   CurriculumChapter,
   CurriculumSubject,
@@ -40,32 +44,23 @@ export function loadLegacyCurriculumDraft(
 }
 
 export function loadSelectedSubjectPreference(courseId: string): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(`isharp_curriculum_prefs_${courseId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { selectedSubjectId?: unknown };
-    return typeof parsed.selectedSubjectId === "string"
-      ? parsed.selectedSubjectId
-      : null;
-  } catch {
-    return null;
-  }
+  const parsed = readUiPreference<{ selectedSubjectId?: unknown } | null>(
+    `isharp_curriculum_prefs_${courseId}`,
+    null,
+  );
+  return parsed && typeof parsed.selectedSubjectId === "string"
+    ? parsed.selectedSubjectId
+    : null;
 }
 
 export function saveSelectedSubjectPreference(
   courseId: string,
   selectedSubjectId: string,
 ): void {
-  if (typeof window === "undefined" || !selectedSubjectId) return;
-  try {
-    localStorage.setItem(
-      `isharp_curriculum_prefs_${courseId}`,
-      JSON.stringify({ selectedSubjectId }),
-    );
-  } catch {
-    // Ignore quota errors
-  }
+  if (!selectedSubjectId) return;
+  writeUiPreference(`isharp_curriculum_prefs_${courseId}`, {
+    selectedSubjectId,
+  });
 }
 
 export function buildInitialSubjects(course: Course): CurriculumSubject[] {

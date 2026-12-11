@@ -1,5 +1,6 @@
 import { normalizeOptionLabel } from '../../common/utils/option-label.util.js';
 import { resolveSnapshotOrLegacy } from '../../common/utils/question-snapshot.util.js';
+import { buildQuestionMediaProxyUrl } from '../../question-bank/question-media-path.util.js';
 
 /**
  * Formats an active or resumed attempt payload for the student exam runner.
@@ -45,6 +46,12 @@ export function formatSanitizedAttempt(attempt: any, test: any) {
       (aq.optionMappings || []).map((m: any) => [m.canonicalOptionId, m]),
     );
 
+    const qId = snap?.questionId ?? q?.id ?? aq.questionId;
+    const examMediaCtx = {
+      scope: 'exam' as const,
+      attemptId: attempt.id,
+      questionId: qId,
+    };
     const sourceOptions = snap ? snap.options : q.options;
     const mappedOptions = sourceOptions.map((opt: any) => {
       const mapping = optMapByCanonical.get(opt.id);
@@ -55,7 +62,7 @@ export function formatSanitizedAttempt(attempt: any, test: any) {
         position: mapping ? mapping.shuffledPosition : opt.position,
         textEn: opt.textEn,
         textTa: opt.textTa,
-        imageUrl: opt.imageUrl,
+        imageUrl: buildQuestionMediaProxyUrl(opt.imageUrl, examMediaCtx),
       };
     });
 
@@ -64,7 +71,7 @@ export function formatSanitizedAttempt(attempt: any, test: any) {
     const savedAnswer = answersMap.get(aq.questionId ?? q?.id);
 
     return {
-      id: snap?.questionId ?? q.id,
+      id: qId,
       position: aq.position,
       section: aq.section,
       subject: subName,
@@ -74,7 +81,10 @@ export function formatSanitizedAttempt(attempt: any, test: any) {
       type: snap?.type ?? q.type,
       textEn: snap ? snap.textEn : q.textEn,
       textTa: snap ? snap.textTa : q.textTa,
-      questionImageUrl: snap ? snap.questionImageUrl : q.questionImageUrl,
+      questionImageUrl: buildQuestionMediaProxyUrl(
+        snap ? snap.questionImageUrl : q.questionImageUrl,
+        examMediaCtx,
+      ),
       correctMarks: snap?.correctMarks ?? aq.correctMarks,
       negativeMarks: snap?.negativeMarks ?? aq.negativeMarks,
       options: mappedOptions,
@@ -168,20 +178,27 @@ export function formatAttemptResultResponse(result: any) {
       const snap = resolveSnapshotOrLegacy(aq.questionSnapshot, aq.snapshotVersion);
       const userAns = answersByQ.get(aq.questionId);
       const sourceOptions = snap ? snap.options : aq.question.options;
+      const resultMediaCtx = {
+        scope: 'exam-result' as const,
+        attemptId: result.attemptId,
+        questionId: aq.questionId,
+      };
       return {
         position: aq.position,
         questionId: aq.questionId,
         isSnapshotVerified: Boolean(snap),
         textEn: snap ? snap.textEn : aq.question.textEn,
         textTa: snap ? snap.textTa : aq.question.textTa,
-        questionImageUrl: snap
-          ? snap.questionImageUrl
-          : aq.question.questionImageUrl,
+        questionImageUrl: buildQuestionMediaProxyUrl(
+          snap ? snap.questionImageUrl : aq.question.questionImageUrl,
+          resultMediaCtx,
+        ),
         solutionEn: snap ? snap.solutionEn : aq.question.solutionEn,
         solutionTa: snap ? snap.solutionTa : aq.question.solutionTa,
-        solutionImageUrl: snap
-          ? snap.solutionImageUrl
-          : aq.question.solutionImageUrl,
+        solutionImageUrl: buildQuestionMediaProxyUrl(
+          snap ? snap.solutionImageUrl : aq.question.solutionImageUrl,
+          resultMediaCtx,
+        ),
         options: sourceOptions.map((o: any, optIdx: number) => {
           const normalized = normalizeOptionLabel(o.label);
           const label = /^[0-9]+$/.test(normalized)
@@ -192,7 +209,7 @@ export function formatAttemptResultResponse(result: any) {
             label,
             textEn: o.textEn,
             textTa: o.textTa,
-            imageUrl: o.imageUrl,
+            imageUrl: buildQuestionMediaProxyUrl(o.imageUrl, resultMediaCtx),
             isCorrect: o.isCorrect,
           };
         }),

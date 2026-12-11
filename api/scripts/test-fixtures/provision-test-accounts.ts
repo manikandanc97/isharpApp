@@ -339,7 +339,7 @@ async function main(): Promise<void> {
           membershipId: membership.id,
           studentId: membership.studentId,
         } satisfies ProvisionedAccountRecord;
-      });
+      }, { maxWait: 15_000, timeout: 30_000 });
 
       provisioned.push(record);
     }

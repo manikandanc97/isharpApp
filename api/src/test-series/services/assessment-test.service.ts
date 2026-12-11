@@ -34,8 +34,8 @@ export class AssessmentTestService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly questionEngine: QuestionSelectionEngine,
-    private readonly categoryService: TestCategoryService,
+    questionEngine: QuestionSelectionEngine,
+    categoryService: TestCategoryService,
     private readonly questionAssignment: TestQuestionAssignmentService,
     @Optional() queries?: AssessmentTestQueryService,
     @Optional() duplication?: AssessmentTestDuplicationService,

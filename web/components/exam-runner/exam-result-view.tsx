@@ -32,20 +32,21 @@ export function ExamResultView({ result }: ExamResultViewProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 text-slate-900">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-sm sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Button
               variant="outline"
               size="sm"
               onClick={() => router.push("/dashboard/student")}
-              className="gap-1.5 rounded-full text-xs font-semibold"
+              className="shrink-0 gap-1.5 rounded-full text-xs font-semibold"
             >
               <ArrowLeft className="size-3.5" />
-              <span>Back to Dashboard</span>
+              <span className="hidden sm:inline">Back to Dashboard</span>
+              <span className="sm:hidden">Back</span>
             </Button>
-            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
-            <div>
+            <div className="hidden h-5 w-px shrink-0 bg-slate-200 sm:block" />
+            <div className="min-w-0 flex-1">
               <span className="rounded bg-brand-red/10 px-2 py-0.5 font-mono text-3xs font-bold text-brand-red">
                 {result.test.code}
               </span>
@@ -55,7 +56,7 @@ export function ExamResultView({ result }: ExamResultViewProps) {
             </div>
           </div>
 
-          <Badge className="bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
+          <Badge className="shrink-0 bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white sm:px-3">
             <ShieldCheck className="mr-1 size-3.5" />
             {isWithheld ? "SUBMITTED" : "EVALUATED"}
           </Badge>

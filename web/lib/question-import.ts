@@ -16,7 +16,7 @@ export const TEMPLATE_HEADERS = [
   'correct_marks', 'negative_marks', 'source',
 ] as const;
 
-export function generateExternalId(courseCode?: string, subjectCode?: string, index = 1): string {
+export function generateExternalId(_courseCode?: string, subjectCode?: string, index = 1): string {
   const sub = (subjectCode || 'GEN').trim().substring(0, 3).toUpperCase();
   const num = String(index).padStart(3, '0');
   const batch = Math.random().toString(36).substring(2, 5).toUpperCase();

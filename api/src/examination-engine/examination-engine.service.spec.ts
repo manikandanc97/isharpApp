@@ -503,4 +503,34 @@ describe('ExaminationEngineService', () => {
       service.startOrResumeAttempt('student-1', mockTest.id),
     ).rejects.toThrow('DB write failure');
   });
+
+  it('recovers from P2002 unique constraint race during concurrent startOrResumeAttempt', async () => {
+    const winnerAttempt = {
+      id: 'att-winner',
+      startedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      status: TestAttemptStatus.IN_PROGRESS,
+      questions: [],
+      answers: [],
+    };
+    mockPrisma.assessmentTest.findUnique.mockResolvedValue(mockTest);
+    mockPrisma.testAttempt.findFirst
+      .mockResolvedValueOnce(null) // initial check
+      .mockResolvedValueOnce(null) // inside tx (READ COMMITTED)
+      .mockResolvedValueOnce(winnerAttempt); // recovery after P2002
+    mockPrisma.testAttempt.count.mockResolvedValue(0);
+    mockPrisma.institutionMembership.findUnique.mockResolvedValue({
+      id: 'mem-1',
+      status: 'VERIFIED',
+      studentCategory: 'INTERNAL',
+      paymentStatus: 'NOT_REQUIRED',
+      paidAccessUntil: null,
+    });
+    mockPrisma.testAttempt.create.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+    );
+
+    const res = (await service.startOrResumeAttempt('student-1', mockTest.id)) as any;
+    expect(res.attemptId).toBe('att-winner');
+  });
 });

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -496,9 +497,14 @@ export class TestSeriesController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body('orderedTestIds') orderedTestIds: unknown,
   ) {
-    const ids = Array.isArray(orderedTestIds)
-      ? orderedTestIds.map((item, i) => assertUuid(item, `orderedTestIds[${i}]`))
-      : [];
+    if (!Array.isArray(orderedTestIds) || orderedTestIds.length > 200) {
+      throw new BadRequestException(
+        'orderedTestIds must be an array of at most 200 UUIDs',
+      );
+    }
+    const ids = orderedTestIds.map((item, i) =>
+      assertUuid(item, `orderedTestIds[${i}]`),
+    );
     return this.service.reorderTests(id, ids);
   }
 

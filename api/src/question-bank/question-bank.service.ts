@@ -18,6 +18,7 @@ import {
   setMockTestQuestionsRecord,
 } from './mock-test.helper.js';
 import { uploadQuestionImage } from './question-media.helper.js';
+import { rewriteQuestionMediaFields } from './question-media-path.util.js';
 import {
   QuestionDuplicateDetectionService,
 } from './question-duplicate-detection.service.js';
@@ -120,37 +121,47 @@ export class QuestionBankService {
           ? whereConditions[0]
           : { AND: whereConditions };
 
-    return this.prisma.question.findMany({
-      where: where as Parameters<
-        PrismaService['question']['findMany']
-      >[0] extends { where?: infer W }
-        ? W
-        : never,
-      include: {
-        options: { orderBy: { position: 'asc' } },
-        chapter: { select: { id: true, title: true } },
-        courseSubject: {
-          select: {
-            id: true,
-            course: { select: { id: true, code: true, title: true } },
-            subject: { select: { id: true, code: true, name: true } },
+    return this.prisma.question
+      .findMany({
+        where: where as Parameters<
+          PrismaService['question']['findMany']
+        >[0] extends { where?: infer W }
+          ? W
+          : never,
+        include: {
+          options: { orderBy: { position: 'asc' } },
+          chapter: { select: { id: true, title: true } },
+          courseSubject: {
+            select: {
+              id: true,
+              course: { select: { id: true, code: true, title: true } },
+              subject: { select: { id: true, code: true, name: true } },
+            },
           },
         },
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      skip,
-      take: limit,
-    });
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take: limit,
+      })
+      .then((rows) =>
+        rows.map((q) =>
+          rewriteQuestionMediaFields(q, { scope: 'admin', questionId: q.id }),
+        ),
+      );
   }
 
-  saveQuestion(
+  async saveQuestion(
     profileId: string | null,
     body: unknown,
     savePolicy: QuestionSavePolicy = {},
   ) {
-    return persistQuestionRecord(this.prisma, profileId, body, {
+    const saved = await persistQuestionRecord(this.prisma, profileId, body, {
       duplicateService: this.duplicateService,
       ...savePolicy,
+    });
+    return rewriteQuestionMediaFields(saved, {
+      scope: 'admin',
+      questionId: saved.id,
     });
   }
 

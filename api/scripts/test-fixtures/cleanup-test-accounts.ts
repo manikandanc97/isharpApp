@@ -111,7 +111,7 @@ async function main(): Promise<void> {
           where: { id: { in: profileIds } },
         });
       }
-    });
+    }, { maxWait: 15_000, timeout: 30_000 });
 
     for (const account of manifest.accounts) {
       await deleteAuthUser(supabaseUrl, serviceRoleKey, account.authUserId);

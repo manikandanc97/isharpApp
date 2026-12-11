@@ -25,8 +25,6 @@ export interface UseDemoTestWorkflowOptions {
   initialQuestionCount?: number;
 }
 
-const ACTIVE_ATTEMPT_KEY = "isharp_active_demo_attempt_id";
-
 const AUTHORITATIVE_DEFAULT_OPTIONS = [
   { count: 15, durationMinutes: 20, label: "15 Questions" },
 ];
@@ -99,43 +97,29 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
           : { authenticated: false };
 
         if (!sessionData.authenticated) {
-          if (typeof window !== "undefined") {
-            window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
-          }
           setPhase("otp");
           return;
         }
 
         const resumed = await (async () => {
           try {
-            const storedAttemptId =
-              typeof window !== "undefined"
-                ? window.sessionStorage.getItem(ACTIVE_ATTEMPT_KEY)
-                : null;
-            if (storedAttemptId) {
-              const res = await fetch(
-                `/api/demo/attempts/${encodeURIComponent(storedAttemptId)}`,
-                { cache: "no-store" },
-              );
-              if (res.ok && active) {
-                const pkg = (await res.json()) as DemoTestPackage;
-                if (pkg.status === "IN_PROGRESS" && (pkg.remainingSeconds ?? 0) > 0) {
-                  setTestPackage(pkg);
-                  setPhase("runner");
-                  return true;
-                } else if (
-                  (pkg.status === "SUBMITTED" || pkg.status === "EXPIRED") &&
-                  pkg.result
-                ) {
-                  setTestPackage(pkg);
-                  setSubmittedAnswers(hydrateAnswersFromPackage(pkg));
-                  setReport(pkg.result);
-                  setPhase("scorecard");
-                  return true;
-                }
-              }
-              if (typeof window !== "undefined") {
-                window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
+            const res = await fetch("/api/demo/attempts/active", {
+              cache: "no-store",
+            });
+            if (res.ok && active) {
+              const payload = (await res.json()) as {
+                attempt?: DemoTestPackage | null;
+              };
+              const pkg = payload?.attempt ?? null;
+              if (
+                pkg &&
+                pkg.status === "IN_PROGRESS" &&
+                (pkg.remainingSeconds ?? 0) > 0
+              ) {
+                setTestPackage(pkg);
+                setSubmittedAnswers(hydrateAnswersFromPackage(pkg));
+                setPhase("runner");
+                return true;
               }
             }
           } catch {
@@ -199,9 +183,6 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
 
         const data = await res.json().catch(() => ({}));
         if (res.status === 401) {
-          if (typeof window !== "undefined") {
-            window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
-          }
           setErrorMsg(data?.message || "Please verify your mobile number to continue.");
           setPhase("otp");
           return;
@@ -213,12 +194,6 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
         }
 
         const pkg = data as DemoTestPackage;
-        if (typeof window !== "undefined" && (pkg.attemptId || pkg.testId)) {
-          window.sessionStorage.setItem(
-            ACTIVE_ATTEMPT_KEY,
-            pkg.attemptId || pkg.testId,
-          );
-        }
         setTestPackage(pkg);
         setReport(null);
         setSubmittedAnswers({});
@@ -272,27 +247,19 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
               ),
             );
           }
-          if (typeof window !== "undefined") {
-            window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
-          }
           setPhase("scorecard");
           return;
         }
+        const errData = await res.json().catch(() => ({}));
+        setErrorMsg(
+          errData?.message ||
+            "Unable to submit demo test. Please try again.",
+        );
       } catch {
-        // Fallback only if network totally fails during submit
+        setErrorMsg(
+          "Network error while submitting demo test. Please try again.",
+        );
       }
-
-      const computed = calculateScorecard(
-        testPackage.questions,
-        answers,
-        timeSpentSeconds,
-      );
-      setSubmittedAnswers(answers);
-      setReport(computed);
-      if (typeof window !== "undefined") {
-        window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
-      }
-      setPhase("scorecard");
     },
     [testPackage],
   );
@@ -303,16 +270,10 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
   }, []);
 
   const handleRetake = useCallback(() => {
-    if (typeof window !== "undefined") {
-      window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
-    }
     void startNewAttempt(questionCount, subjectMode, languageMode);
   }, [startNewAttempt, questionCount, subjectMode, languageMode]);
 
   const resetWorkflow = useCallback(() => {
-    if (typeof window !== "undefined") {
-      window.sessionStorage.removeItem(ACTIVE_ATTEMPT_KEY);
-    }
     setPhase("lobby");
     setSubjectMode(configuration?.defaultSubject ?? initialSubject);
     setReport(null);

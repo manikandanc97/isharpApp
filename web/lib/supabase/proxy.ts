@@ -139,18 +139,27 @@ export async function updateSupabaseSession(request: NextRequest) {
     return getLoginRedirect(pathname, request, authCookies);
   }
 
-  // A fresh signed session is already locally verifiable. Avoid making every
-  // protected navigation depend on a remote auth request; refresh only near
-  // the access-token expiry.
-  if (!shouldRefreshSession(request)) {
+  // On public routes, avoid blocking navigation with a remote auth call
+  // unless the session cookie is near expiry. On protected routes, always
+  // verify the session server-side — never trust unverified cookie JSON.
+  if (!isProtected && !shouldRefreshSession(request)) {
     return response;
   }
+
+  const secure = isSecureCookieContext(request);
+  const cookieOptions = {
+    ...authCookieOptions,
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure,
+    path: '/',
+  };
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      cookieOptions: authCookieOptions,
+      cookieOptions,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet) {
@@ -162,7 +171,13 @@ export async function updateSupabaseSession(request: NextRequest) {
             applyProtectedNoStoreHeaders(response);
           }
           cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
+            response.cookies.set(name, value, {
+              ...options,
+              httpOnly: true,
+              sameSite: 'lax',
+              secure,
+              path: '/',
+            }),
           );
         },
       },
@@ -170,8 +185,10 @@ export async function updateSupabaseSession(request: NextRequest) {
   );
 
   try {
-    // Allow Supabase SSR to refresh an expiring access token before verifying user
-    await supabase.auth.getSession();
+    // Refresh expiring access token before verifying user
+    if (shouldRefreshSession(request)) {
+      await supabase.auth.getSession();
+    }
     const {
       data: { user },
       error,

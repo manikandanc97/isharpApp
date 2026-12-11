@@ -8,6 +8,7 @@ import {
   ExamDeliveryMode,
   TestAttemptStatus,
 } from '../generated/prisma/client.js';
+import { rewriteQuestionMediaFields } from '../question-bank/question-media-path.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   evaluateStudentAttempt,
@@ -96,7 +97,19 @@ export class OfflineExaminationService {
       },
     });
     if (!session) throw new NotFoundException('Offline session not found');
-    return session;
+    return {
+      ...session,
+      assessmentTest: {
+        ...session.assessmentTest,
+        questions: session.assessmentTest.questions.map((item) => ({
+          ...item,
+          question: rewriteQuestionMediaFields(item.question, {
+            scope: 'admin',
+            questionId: item.question.id,
+          }),
+        })),
+      },
+    };
   }
 
   async updateSession(sessionId: string, dto: UpdateOfflineSessionDto) {

@@ -1,5 +1,6 @@
 import { downloadBlob } from "./download";
 import { QUESTION_HEADERS } from "./question-import";
+import { sanitizeSpreadsheetText } from "./spreadsheet-sanitize";
 import type { Question } from "@/components/question-bank/types";
 
 export async function exportQuestionsToExcel(
@@ -38,35 +39,35 @@ export async function exportQuestionsToExcel(
     });
 
     const row = [
-      q.externalId,
-      q.courseSubject?.course?.code || "NEET",
-      q.courseSubject?.subject?.code || "PHYSICS",
-      q.chapter?.title || "",
-      q.type || "SINGLE_CORRECT",
-      q.difficulty || "MEDIUM",
-      q.textTa || "",
-      q.textEn || "",
-      q.questionImageUrl || "",
-      optA?.textTa || "",
-      optA?.textEn || "",
-      optA?.imageUrl || "",
-      optB?.textTa || "",
-      optB?.textEn || "",
-      optB?.imageUrl || "",
-      optC?.textTa || "",
-      optC?.textEn || "",
-      optC?.imageUrl || "",
-      optD?.textTa || "",
-      optD?.textEn || "",
-      optD?.imageUrl || "",
+      sanitizeSpreadsheetText(q.externalId),
+      sanitizeSpreadsheetText(q.courseSubject?.course?.code || "NEET"),
+      sanitizeSpreadsheetText(q.courseSubject?.subject?.code || "PHYSICS"),
+      sanitizeSpreadsheetText(q.chapter?.title || ""),
+      sanitizeSpreadsheetText(q.type || "SINGLE_CORRECT"),
+      sanitizeSpreadsheetText(q.difficulty || "MEDIUM"),
+      sanitizeSpreadsheetText(q.textTa || ""),
+      sanitizeSpreadsheetText(q.textEn || ""),
+      sanitizeSpreadsheetText(q.questionImageUrl || ""),
+      sanitizeSpreadsheetText(optA?.textTa || ""),
+      sanitizeSpreadsheetText(optA?.textEn || ""),
+      sanitizeSpreadsheetText(optA?.imageUrl || ""),
+      sanitizeSpreadsheetText(optB?.textTa || ""),
+      sanitizeSpreadsheetText(optB?.textEn || ""),
+      sanitizeSpreadsheetText(optB?.imageUrl || ""),
+      sanitizeSpreadsheetText(optC?.textTa || ""),
+      sanitizeSpreadsheetText(optC?.textEn || ""),
+      sanitizeSpreadsheetText(optC?.imageUrl || ""),
+      sanitizeSpreadsheetText(optD?.textTa || ""),
+      sanitizeSpreadsheetText(optD?.textEn || ""),
+      sanitizeSpreadsheetText(optD?.imageUrl || ""),
       correctLabels.join(","),
-      q.numericalAnswer || "",
-      q.solutionTa || "",
-      q.solutionEn || "",
-      q.solutionImageUrl || "",
+      sanitizeSpreadsheetText(q.numericalAnswer || ""),
+      sanitizeSpreadsheetText(q.solutionTa || ""),
+      sanitizeSpreadsheetText(q.solutionEn || ""),
+      sanitizeSpreadsheetText(q.solutionImageUrl || ""),
       q.correctMarks ?? 4,
       q.negativeMarks ?? 1,
-      q.source || "",
+      sanitizeSpreadsheetText(q.source || ""),
     ];
 
     worksheet.addRow(row);

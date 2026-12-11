@@ -1,25 +1,23 @@
 import type { NextRequest } from "next/server";
 import { mapQuestionRow } from "@/lib/question-import";
 import {
+  cleanupOrphanedImportMedia,
   deduplicateImportRows,
   parseQuestionsWorkbook,
   persistImportBatches,
   uploadImportImages,
 } from "@/lib/question-import-stream";
-import { getRequestAccessToken } from "@/lib/server-access-token";
+import { requireQuestionBankAdminToken } from "@/lib/server-access-token";
 
 export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
-  const token = await getRequestAccessToken(request);
-  if (!token) {
-    return Response.json(
-      { message: "Authentication is required" },
-      { status: 401 },
-    );
-  }
+  const auth = await requireQuestionBankAdminToken(request);
+  if (!auth.ok) return auth.response;
+  const token = auth.token;
 
-  const file = (await request.formData()).get("file");
+  const formData = await request.formData().catch(() => null);
+  const file = formData?.get("file");
   if (!(file instanceof File)) {
     return Response.json(
       { message: "Excel file is required" },
@@ -96,8 +94,9 @@ export async function POST(request: NextRequest) {
           candidateRowNumbers.has(image.rowNumber),
         );
 
+        let uploadedPathsByRow = new Map<number, string[]>();
         if (validImages.length > 0) {
-          await uploadImportImages(
+          uploadedPathsByRow = await uploadImportImages(
             validImages,
             records,
             token,
@@ -111,13 +110,37 @@ export async function POST(request: NextRequest) {
           row.mappedData = mapQuestionRow(row.record, row.rowNumber);
         }
 
-        const results = await persistImportBatches(
-          candidateRows,
-          skipped,
-          allRows.length,
-          token,
-          send,
+        let results;
+        try {
+          results = await persistImportBatches(
+            candidateRows,
+            skipped,
+            allRows.length,
+            token,
+            send,
+          );
+        } catch (err) {
+          await cleanupOrphanedImportMedia(
+            Array.from(uploadedPathsByRow.values()).flat(),
+            token,
+          );
+          throw err;
+        }
+
+        const importedRowNumbers = new Set(
+          results
+            .filter((item) => item.status === "imported")
+            .map((item) => item.row),
         );
+        const orphanedPaths: string[] = [];
+        for (const [rowNum, paths] of uploadedPathsByRow.entries()) {
+          if (!importedRowNumbers.has(rowNum)) {
+            orphanedPaths.push(...paths);
+          }
+        }
+        if (orphanedPaths.length > 0) {
+          await cleanupOrphanedImportMedia(orphanedPaths, token);
+        }
 
         const withinExcelDuplicates = results.filter(
           (item) => item.duplicateCategory === "within_excel",

@@ -530,12 +530,6 @@ export class AdminService {
     return listMembershipsRecords(this.prisma, status);
   }
 
-  private catalogCache: { data: unknown; expiresAt: number } | null = null;
-
-  invalidateCatalogCache() {
-    this.catalogCache = null;
-  }
-
   async catalog() {
     return this.fetchCatalogFromDb();
   }
@@ -624,7 +618,6 @@ export class AdminService {
       }
       throw error;
     }
-    this.invalidateCatalogCache();
     this.invalidateOverviewCache();
     return created;
   }
@@ -673,7 +666,6 @@ export class AdminService {
       }
       throw error;
     }
-    this.invalidateCatalogCache();
     this.invalidateOverviewCache();
     return updated;
   }

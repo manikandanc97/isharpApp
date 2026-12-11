@@ -18,7 +18,7 @@ describe('Phase 4 Performance & Scalability Regression Suite', () => {
       const cfg = databasePoolConfig('postgresql://user:pass@localhost:5432/db');
       expect(cfg.max).toBe(5);
       expect(cfg.min).toBe(0);
-      expect(cfg.connectionTimeoutMillis).toBe(15_000);
+      expect(cfg.connectionTimeoutMillis).toBe(30_000);
     } finally {
       if (prevMax !== undefined) process.env.DATABASE_POOL_MAX = prevMax;
       if (prevMin !== undefined) process.env.DATABASE_POOL_MIN = prevMin;

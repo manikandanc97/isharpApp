@@ -64,29 +64,7 @@ export class AttemptLifecycleService {
           },
         },
       }),
-      this.prisma.testAttempt.findFirst({
-        where: {
-          assessmentTestId: testId,
-          studentProfileId: profileId,
-          status: TestAttemptStatus.IN_PROGRESS,
-        },
-        include: {
-          questions: {
-            orderBy: { position: 'asc' },
-            include: {
-              optionMappings: { orderBy: { shuffledPosition: 'asc' } },
-              question: {
-                include: {
-                  options: true,
-                  courseSubject: { include: { subject: true } },
-                  chapter: true,
-                },
-              },
-            },
-          },
-          answers: true,
-        },
-      }),
+      this.findInProgressAttempt(this.prisma, testId, profileId),
     ]);
 
     const now = new Date();
@@ -170,33 +148,17 @@ export class AttemptLifecycleService {
       ? secureShuffle(assignedQuestions)
       : [...assignedQuestions].sort((a, b) => a.position - b.position);
 
-    const createdAttempt = await this.prisma.$transaction(async (tx) => {
-      const concurrentActive = await tx.testAttempt.findFirst({
-        where: {
-          assessmentTestId: testId,
-          studentProfileId: profileId,
-          status: TestAttemptStatus.IN_PROGRESS,
-        },
-        include: {
-          questions: {
-            orderBy: { position: 'asc' },
-            include: {
-              optionMappings: { orderBy: { shuffledPosition: 'asc' } },
-              question: {
-                include: {
-                  options: true,
-                  courseSubject: { include: { subject: true } },
-                  chapter: true,
-                },
-              },
-            },
-          },
-          answers: true,
-        },
-      });
-      if (concurrentActive) {
-        return concurrentActive;
-      }
+    let createdAttempt: Awaited<ReturnType<typeof this.findInProgressAttempt>>;
+    try {
+      createdAttempt = await this.prisma.$transaction(async (tx) => {
+        const concurrentActive = await this.findInProgressAttempt(
+          tx,
+          testId,
+          profileId,
+        );
+        if (concurrentActive) {
+          return concurrentActive;
+        }
 
       const txAttemptCount = await tx.testAttempt.count({
         where: {
@@ -304,32 +266,86 @@ export class AttemptLifecycleService {
         });
       }
 
-      return tx.testAttempt.findUnique({
-        where: { id: attempt.id },
-        include: {
-          questions: {
-            orderBy: { position: 'asc' },
-            include: {
-              optionMappings: { orderBy: { shuffledPosition: 'asc' } },
-              question: {
-                include: {
-                  options: true,
-                  courseSubject: { include: { subject: true } },
-                  chapter: true,
-                },
-              },
-            },
-          },
-          answers: true,
-        },
-      });
-    });
+      // Construct the sanitized attempt graph in memory instead of re-fetching
+      // 180 questions + 720 options + 720 option mappings from Postgres.
+      const optionMappingsByAqId = new Map<string, typeof optionMappingsData>();
+      for (const m of optionMappingsData) {
+        let list = optionMappingsByAqId.get(m.attemptQuestionId);
+        if (!list) {
+          list = [];
+          optionMappingsByAqId.set(m.attemptQuestionId, list);
+        }
+        list.push(m);
+      }
+      const itemsByQuestionId = new Map(
+        questionItems.map((item) => [item.questionId, item]),
+      );
+
+      return {
+        ...attempt,
+        startedAt: attempt.startedAt ?? now,
+        expiresAt: attempt.expiresAt ?? expiresAt,
+        questions: attemptQuestionsData.map((aq) => ({
+          ...aq,
+          optionMappings: optionMappingsByAqId.get(aq.id) ?? [],
+          question: itemsByQuestionId.get(aq.questionId)!.question,
+        })),
+        answers: [],
+      } as unknown as Awaited<ReturnType<typeof this.findInProgressAttempt>>;
+      }, { timeout: 20_000, maxWait: 10_000 });
+    } catch (err) {
+      const prismaErr = err as { code?: string };
+      if (prismaErr?.code === 'P2002') {
+        const concurrentAttempt = await this.findInProgressAttempt(
+          this.prisma,
+          testId,
+          profileId,
+        );
+        if (concurrentAttempt) {
+          if (concurrentAttempt.expiresAt < now) {
+            return this.submission.autoSubmitExpiredAttempt(concurrentAttempt.id);
+          }
+          return formatSanitizedAttempt(concurrentAttempt, test);
+        }
+      }
+      throw err;
+    }
 
     if (createdAttempt && createdAttempt.expiresAt < now) {
       return this.submission.autoSubmitExpiredAttempt(createdAttempt.id);
     }
 
     return formatSanitizedAttempt(createdAttempt!, test);
+  }
+
+  private findInProgressAttempt(
+    db: Pick<PrismaService, 'testAttempt'>,
+    testId: string,
+    profileId: string,
+  ) {
+    return db.testAttempt.findFirst({
+      where: {
+        assessmentTestId: testId,
+        studentProfileId: profileId,
+        status: TestAttemptStatus.IN_PROGRESS,
+      },
+      include: {
+        questions: {
+          orderBy: { position: 'asc' },
+          include: {
+            optionMappings: { orderBy: { shuffledPosition: 'asc' } },
+            question: {
+              include: {
+                options: true,
+                courseSubject: { include: { subject: true } },
+                chapter: true,
+              },
+            },
+          },
+        },
+        answers: true,
+      },
+    });
   }
 
   async getAttempt(profileId: string | null, attemptId: string) {
@@ -386,15 +402,29 @@ export class AttemptLifecycleService {
   ) {
     assertStudentProfileId(profileId, 'Student profile required');
 
-    const attempt = await this.prisma.testAttempt.findUnique({
-      where: { id: attemptId },
-      select: {
-        id: true,
-        studentProfileId: true,
-        status: true,
-        expiresAt: true,
-      },
-    });
+    const [attempt, attemptQuestion] = await Promise.all([
+      this.prisma.testAttempt.findUnique({
+        where: { id: attemptId },
+        select: {
+          id: true,
+          studentProfileId: true,
+          status: true,
+          expiresAt: true,
+        },
+      }),
+      this.prisma.attemptQuestion.findUnique({
+        where: {
+          attemptId_questionId: {
+            attemptId,
+            questionId: dto.questionId,
+          },
+        },
+        include: {
+          question: { select: { type: true } },
+          optionMappings: { select: { canonicalOptionId: true } },
+        },
+      }),
+    ]);
 
     assertAttemptOwnership(attempt, profileId, 'Access denied');
 
@@ -409,19 +439,6 @@ export class AttemptLifecycleService {
         'Examination time has expired. Attempt has been submitted.',
       );
     }
-
-    const attemptQuestion = await this.prisma.attemptQuestion.findUnique({
-      where: {
-        attemptId_questionId: {
-          attemptId,
-          questionId: dto.questionId,
-        },
-      },
-      include: {
-        question: { select: { type: true } },
-        optionMappings: { select: { canonicalOptionId: true } },
-      },
-    });
 
     if (!attemptQuestion) {
       throw new BadRequestException(

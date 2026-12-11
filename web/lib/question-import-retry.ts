@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { collectEmbeddedImages } from "./excel-embedded-images";
+import { sanitizeSpreadsheetText } from "./spreadsheet-sanitize";
 import { normalizeExcelXmlBuffer } from "./excel-patch";
 
 export type FailedImportRow = {
@@ -69,7 +70,9 @@ export async function createFailedRowsWorkbook(
       copyCell(sourceRow.getCell(columnIndex + 1), targetRow.getCell(columnIndex + 1)),
     );
     targetRow.getCell(originalRowColumn).value = failure.row;
-    targetRow.getCell(errorColumn).value = failure.error || "Import failed";
+    targetRow.getCell(errorColumn).value = sanitizeSpreadsheetText(
+      failure.error || "Import failed",
+    );
     targetRow.getCell(errorColumn).note =
       "Correct this row, save the workbook, then upload this failed-rows workbook.";
     targetRow.height = sourceRow.height ?? 72;

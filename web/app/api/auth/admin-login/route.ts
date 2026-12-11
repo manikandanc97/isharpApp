@@ -3,7 +3,12 @@ import { getLoginErrorMessage } from '@/lib/auth-error';
 import type { AuthenticatedSession } from '@/lib/auth-session';
 import { retryTransientAuth } from '@/lib/auth-verification';
 import { getNestApiClient } from '@/lib/nest-api';
+import {
+  enforceDistributedRateLimit,
+  getInternalAuthAuditHeader,
+} from '@/lib/rate-limit';
 import { createClient } from '@/lib/supabase/server';
+import { isSecureCookieContext } from '@/lib/supabase/session-config';
 
 type LoginBody = { email: string; password: string };
 
@@ -24,6 +29,9 @@ function isLoginBody(body: unknown): body is LoginBody {
 }
 
 export async function POST(request: Request) {
+  const rateLimited = await enforceDistributedRateLimit(request, 'auth:admin-login', 8, 60_000);
+  if (rateLimited) return rateLimited;
+
   const body = await request.json().catch(() => null);
   if (!isLoginBody(body)) {
     return Response.json(
@@ -32,9 +40,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const cleanEmail = body.email.trim().toLowerCase();
+  const accountRateLimited = await enforceDistributedRateLimit(
+    request,
+    'auth:admin-login:account',
+    8,
+    60_000,
+    cleanEmail,
+  );
+  if (accountRateLimited) return accountRateLimited;
+
   try {
-    const supabase = await createClient();
-    const cleanEmail = body.email.trim().toLowerCase();
+    const supabase = await createClient(isSecureCookieContext(request));
     let { data, error } = await supabase.auth.signInWithPassword({
       email: cleanEmail,
       password: body.password,
@@ -73,13 +90,17 @@ export async function POST(request: Request) {
       const message = getLoginErrorMessage(error);
 
       if (!isNetworkError && !isServerError) {
-        void getNestApiClient({ timeoutMs: 3_000 })
-          .request('/api/auth/login-failed', {
-            method: 'POST',
-            body: { email: cleanEmail, reason: error?.message || 'Invalid credentials' },
-            cache: 'no-store',
-          })
-          .catch(() => undefined);
+        const internalAuditHeaders = getInternalAuthAuditHeader();
+        if (internalAuditHeaders['x-internal-auth-secret']) {
+          void getNestApiClient({ timeoutMs: 3_000 })
+            .request('/api/auth/login-failed', {
+              method: 'POST',
+              headers: internalAuditHeaders,
+              body: { email: cleanEmail, reason: error?.message || 'Invalid credentials' },
+              cache: 'no-store',
+            })
+            .catch(() => undefined);
+        }
       }
 
       return Response.json(
@@ -107,13 +128,17 @@ export async function POST(request: Request) {
     const isSuperadmin = session.roles.includes('SUPERADMIN');
     const isAdmin = session.roles.includes('ADMIN');
     if (!isAdmin && !isSuperadmin) {
-      void getNestApiClient({ timeoutMs: 3_000 })
-        .request('/api/auth/login-failed', {
-          method: 'POST',
-          body: { email: cleanEmail, reason: 'Non-administrator account' },
-          cache: 'no-store',
-        })
-        .catch(() => undefined);
+      const internalAuditHeaders = getInternalAuthAuditHeader();
+      if (internalAuditHeaders['x-internal-auth-secret']) {
+        void getNestApiClient({ timeoutMs: 3_000 })
+          .request('/api/auth/login-failed', {
+            method: 'POST',
+            headers: internalAuditHeaders,
+            body: { email: cleanEmail, reason: 'Non-administrator account' },
+            cache: 'no-store',
+          })
+          .catch(() => undefined);
+      }
       await supabase.auth.signOut();
       return Response.json(
         { message: 'This account does not have administrator access.' },

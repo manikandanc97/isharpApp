@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { resolveClientIp } from '../audit-logs/audit-log.sanitizer.js';
 import { DemoOtpService } from './demo-otp.service.js';
 import { DemoTestConfigurationService } from './demo-test-configuration.service.js';
 import { SlidingWindowRateLimiter } from './demo-test-rate-limit.helper.js';
@@ -34,8 +35,13 @@ function parseCookieHeader(cookieHeader?: string): Record<string, string> {
     const idx = part.indexOf('=');
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
-    const val = decodeURIComponent(part.slice(idx + 1).trim());
-    if (key) out[key] = val;
+    if (key) {
+      try {
+        out[key] = decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        // Ignore malformed percent-encoded cookie values
+      }
+    }
   }
   return out;
 }
@@ -86,11 +92,7 @@ export class DemoTestController {
   }
 
   private getRequestIp(req: Request): string {
-    return (
-      (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim() ||
-      req.ip ||
-      'unknown'
-    );
+    return resolveClientIp(req) ?? 'unknown';
   }
 
   private async requireVerifiedSession(req: Request) {
@@ -194,6 +196,12 @@ export class DemoTestController {
       leadId: session.leadId,
       input: parseStartDemoAttemptDto(body),
     });
+  }
+
+  @Get('attempts/active')
+  async getActiveAttempt(@Req() req: Request) {
+    const session = await this.requireVerifiedSession(req);
+    return this.demoTestService.getActiveAttemptForVisitor(session.visitorId);
   }
 
   @Get('attempts/:id')

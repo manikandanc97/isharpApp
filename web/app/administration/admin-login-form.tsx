@@ -6,15 +6,7 @@ import { useRouter } from "next/navigation";
 import { Headphones, Shield } from "lucide-react";
 
 import { AuthLoginForm } from "@/components/shared/auth/auth-login-form";
-import { ApiClientError } from "@/lib/api-client";
-import {
-  clearSessionNotice,
-  formatCompleteLoginError,
-  getLoginErrorMessage,
-} from "@/lib/auth-error";
-import { completeLoginSession } from "@/lib/auth-session";
-import { hasRequiredRole } from "@/lib/role-policy";
-import { createClient } from "@/lib/supabase/client";
+import { clearSessionNotice } from "@/lib/auth-error";
 import { isValidEmail } from "@/lib/validation";
 
 export function AdminLoginForm({
@@ -72,64 +64,26 @@ export function AdminLoginForm({
     const cleanedEmail = email.trim().toLowerCase();
 
     try {
-      const supabase = createClient();
-      let { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanedEmail,
-        password,
+      const response = await fetch("/api/auth/admin-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanedEmail, password }),
+        cache: "no-store",
       });
 
-      if (error && password.trim() !== password) {
-        const retryResult = await supabase.auth.signInWithPassword({
-          email: cleanedEmail,
-          password: password.trim(),
-        });
-        if (!retryResult.error && retryResult.data.session) {
-          data = retryResult.data;
-          error = null;
-        }
-      }
+      const payload = (await response.json().catch(() => null)) as {
+        destination?: string;
+        message?: string;
+      } | null;
 
-      if (error) {
-        setAuthError(getLoginErrorMessage(error));
-        return;
-      }
-
-      if (!data.session?.access_token || !data.user) {
-        setAuthError("Sign-in succeeded, but no session was created. Please try again.");
-        return;
-      }
-
-      let targetDestination = "/admin";
-      try {
-        const { session: activeSession, destination } =
-          await completeLoginSession(data.session.access_token);
-        const hasAdminAccess = hasRequiredRole(activeSession.roles, "ADMIN");
-
-        if (!hasAdminAccess) {
-          await supabase.auth.signOut();
-          setAuthError("This account does not have administrator access.");
-          return;
-        }
-        targetDestination = destination;
-      } catch (sessionError) {
-        await supabase.auth.signOut();
+      if (!response.ok) {
         setAuthError(
-          sessionError instanceof ApiClientError
-            ? formatCompleteLoginError(sessionError, {
-                forbiddenMessage:
-                  "This account does not have administrator access.",
-                timeoutMessage:
-                  "The authorization request timed out. Please try again.",
-                networkMessage:
-                  "Cannot connect to the server. Please check your connection.",
-                fallbackMessage:
-                  "The authorization service is temporarily unavailable. Please try again.",
-              })
-            : getLoginErrorMessage(sessionError),
+          payload?.message || "Invalid email or password.",
         );
         return;
       }
 
+      const targetDestination = payload?.destination || "/admin";
       router.replace(targetDestination);
       router.refresh();
     } catch {

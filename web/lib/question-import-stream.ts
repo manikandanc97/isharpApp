@@ -23,48 +23,48 @@ export async function uploadImportImages(
   totalRows: number,
   skippedCount: number,
   send: StreamSender,
-): Promise<void> {
+): Promise<Map<number, string[]>> {
   const occupiedImageCells = new Set<string>();
+  const uploadedPathsByRow = new Map<number, string[]>();
   const IMAGE_CONCURRENCY = 4;
 
-  for (let i = 0; i < validImages.length; i += IMAGE_CONCURRENCY) {
-    const chunk = validImages.slice(i, i + IMAGE_CONCURRENCY);
-    await Promise.all(
-      chunk.map(async (image) => {
-        if (
-          !image.columnName.endsWith("_image") &&
-          !image.columnName.endsWith("_image_url")
-        ) {
-          throw new Error(
-            `Image at row ${image.rowNumber} must be placed in an image column`,
-          );
-        }
-        const imageCell = `${image.rowNumber}:${image.columnName}`;
-        if (occupiedImageCells.has(imageCell)) {
-          throw new Error(
-            `Only one image is allowed in ${image.columnName} at row ${image.rowNumber}`,
-          );
-        }
-        occupiedImageCells.add(imageCell);
-        const record = records.get(image.rowNumber);
-        if (!record) {
-          throw new Error(
-            `Image at row ${image.rowNumber} has no question data`,
-          );
-        }
+  try {
+    for (let i = 0; i < validImages.length; i += IMAGE_CONCURRENCY) {
+      const chunk = validImages.slice(i, i + IMAGE_CONCURRENCY);
+      await Promise.all(
+        chunk.map(async (image) => {
+          if (
+            !image.columnName.endsWith("_image") &&
+            !image.columnName.endsWith("_image_url")
+          ) {
+            throw new Error(
+              `Image at row ${image.rowNumber} must be placed in an image column`,
+            );
+          }
+          const imageCell = `${image.rowNumber}:${image.columnName}`;
+          if (occupiedImageCells.has(imageCell)) {
+            throw new Error(
+              `Only one image is allowed in ${image.columnName} at row ${image.rowNumber}`,
+            );
+          }
+          occupiedImageCells.add(imageCell);
+          const record = records.get(image.rowNumber);
+          if (!record) {
+            throw new Error(
+              `Image at row ${image.rowNumber} has no question data`,
+            );
+          }
 
-        const uploadImage = await prepareEmbeddedImageForUpload(image);
-        const imageBuffer = new ArrayBuffer(uploadImage.bytes.byteLength);
-        new Uint8Array(imageBuffer).set(uploadImage.bytes);
-        const form = new FormData();
-        form.set(
-          "file",
-          new Blob([imageBuffer], { type: uploadImage.mimeType }),
-          `excel-row-${image.rowNumber}.${uploadImage.extension}`,
-        );
+          const uploadImage = await prepareEmbeddedImageForUpload(image);
+          const imageBuffer = new ArrayBuffer(uploadImage.bytes.byteLength);
+          new Uint8Array(imageBuffer).set(uploadImage.bytes);
+          const form = new FormData();
+          form.set(
+            "file",
+            new Blob([imageBuffer], { type: uploadImage.mimeType }),
+            `excel-row-${image.rowNumber}.${uploadImage.extension}`,
+          );
 
-        let imageUrl: string | null = null;
-        try {
           const upload = await fetch(
             `${getNestApiBaseUrl()}/api/admin/question-media`,
             {
@@ -72,58 +72,111 @@ export async function uploadImportImages(
               headers: { Authorization: `Bearer ${token}` },
               body: form,
               cache: "no-store",
-              signal: AbortSignal.timeout(4000),
+              signal: AbortSignal.timeout(12_000),
             },
           );
-          if (upload.ok) {
-            const uploaded = (await upload.json().catch(() => ({}))) as {
-              url?: string;
-            };
-            if (uploaded?.url) imageUrl = uploaded.url;
-          }
-        } catch {
-          // Fall back to local storage
-        }
-
-        if (!imageUrl) {
-          try {
-            const fs = await import("node:fs/promises");
-            const path = await import("node:path");
-            const crypto = await import("node:crypto");
-            const year = new Date().getUTCFullYear();
-            const filename = `import-${Date.now()}-${crypto.randomUUID()}.${uploadImage.extension}`;
-            const uploadDir = path.join(
-              process.cwd(),
-              "public",
-              "uploads",
-              "question-media",
-              String(year),
+          const uploaded = (await upload.json().catch(() => ({}))) as {
+            url?: string;
+            path?: string;
+            message?: string;
+          };
+          if (!upload.ok || (!uploaded?.path && !uploaded?.url)) {
+            throw new Error(
+              uploaded?.message ||
+                `Failed to upload image at row ${image.rowNumber} to private question media storage.`,
             );
-            await fs.mkdir(uploadDir, { recursive: true });
-            await fs.writeFile(
-              path.join(uploadDir, filename),
-              Buffer.from(uploadImage.bytes),
-            );
-            imageUrl = `/uploads/question-media/${year}/${filename}`;
-          } catch {
-            imageUrl = `data:${uploadImage.mimeType};base64,${Buffer.from(uploadImage.bytes).toString("base64")}`;
           }
-        }
 
-        record[image.columnName] = imageUrl;
-      }),
-    );
+          const storedRef = uploaded.path || uploaded.url!;
+          record[image.columnName] = storedRef;
+          if (uploaded.path) {
+            const list = uploadedPathsByRow.get(image.rowNumber) ?? [];
+            list.push(uploaded.path);
+            uploadedPathsByRow.set(image.rowNumber, list);
+          }
+        }),
+      );
 
-    send({
-      type: "progress",
-      stage: "images",
-      message: `Processed diagram ${Math.min(i + IMAGE_CONCURRENCY, validImages.length)} of ${validImages.length}...`,
-      total: totalRows,
-      processed: skippedCount,
-      imported: 0,
-      skipped: skippedCount,
-      failed: 0,
-    });
+      send({
+        type: "progress",
+        stage: "images",
+        message: `Processed diagram ${Math.min(i + IMAGE_CONCURRENCY, validImages.length)} of ${validImages.length}...`,
+        total: totalRows,
+        processed: skippedCount,
+        imported: 0,
+        skipped: skippedCount,
+        failed: 0,
+      });
+    }
+    return uploadedPathsByRow;
+  } catch (error) {
+    const allPaths = Array.from(uploadedPathsByRow.values()).flat();
+    await cleanupOrphanedImportMedia(allPaths, token);
+    throw error;
+  }
+}
+
+export async function cleanupOrphanedImportMedia(
+  paths: string[],
+  token: string,
+): Promise<void> {
+  const uniquePaths = Array.from(
+    new Set(paths.map((p) => p.trim()).filter(Boolean)),
+  );
+  if (uniquePaths.length === 0) return;
+
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < uniquePaths.length; i += CHUNK_SIZE) {
+    const chunk = uniquePaths.slice(i, i + CHUNK_SIZE);
+    let response: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      response = await fetch(
+        `${getNestApiBaseUrl()}/api/admin/question-media/bulk-delete`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ paths: chunk }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+        },
+      ).catch(() => null);
+
+      if (response && response.status !== 429) {
+        break;
+      }
+      if (attempt === 0 && response?.status === 429) {
+        const retryAfterSec = Number(response.headers.get("retry-after") || "1");
+        const delayMs = Math.min(
+          Math.max(Number.isFinite(retryAfterSec) ? retryAfterSec * 1000 : 1000, 250),
+          5_000,
+        );
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+
+    if (!response || response.status === 404) {
+      // Fallback to bounded individual deletes if bulk endpoint is unavailable
+      const CONCURRENCY = 10;
+      for (let j = 0; j < chunk.length; j += CONCURRENCY) {
+        const slice = chunk.slice(j, j + CONCURRENCY);
+        await Promise.allSettled(
+          slice.map((mediaPath) =>
+            fetch(
+              `${getNestApiBaseUrl()}/api/admin/question-media?path=${encodeURIComponent(mediaPath)}`,
+              {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` },
+                cache: "no-store",
+                signal: AbortSignal.timeout(5_000),
+              },
+            ),
+          ),
+        );
+      }
+    }
   }
 }
 
@@ -153,7 +206,7 @@ export async function persistImportBatches(
 
   sendProgress("Verifying questions against database...");
 
-  const BATCH_SIZE = 4;
+  const BATCH_SIZE = 100;
   for (let i = 0; i < candidateRows.length; i += BATCH_SIZE) {
     const batch = candidateRows.slice(i, i + BATCH_SIZE);
     const startRow = batch[0].rowNumber;

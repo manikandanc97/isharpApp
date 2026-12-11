@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Environment & credentials (never commit real secrets)
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.pem
+*.key
+
+# Build & cache outputs
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Logs & diagnostics
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Test artifacts, backups & temporary fixtures
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+.tmp/
+.temp/
+.git-backup/
+*.bak
+*.backup
+*.dump
+*.orig
+
+# OS & editor files
+.DS_Store
+Thumbs.db

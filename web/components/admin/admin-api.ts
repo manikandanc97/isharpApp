@@ -1,6 +1,5 @@
 import { ApiClientError } from "@/lib/api-client";
 import { handleSessionExpired } from "@/lib/session-manager";
-import { createClient } from "@/lib/supabase/client";
 
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -8,9 +7,11 @@ async function tryRefreshAdminSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.refreshSession();
-      return !error && Boolean(data.session);
+      const res = await fetch("/api/auth/refresh", {
+        method: "POST",
+        cache: "no-store",
+      });
+      return res.ok;
     } catch {
       return false;
     } finally {

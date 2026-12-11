@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { buildPaginationMeta } from '../../common/utils/pagination.util.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { rewriteQuestionMediaFields } from '../../question-bank/question-media-path.util.js';
 import { TestCategoryService } from './test-category.service.js';
 
 @Injectable()
@@ -222,6 +223,13 @@ export class AssessmentTestQueryService {
     if (!t) throw new NotFoundException('Assessment test not found');
     return {
       ...t,
+      questions: t.questions.map((item) => ({
+        ...item,
+        question: rewriteQuestionMediaFields(item.question, {
+          scope: 'admin',
+          questionId: item.question.id,
+        }),
+      })),
       categoryId: t.categoryId ?? t.testSeries?.categoryId ?? null,
       categoryName: t.category?.name ?? t.testSeries?.category?.name ?? null,
     };

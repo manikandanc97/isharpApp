@@ -6,13 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { AuthLoginForm } from "@/components/shared/auth/auth-login-form";
-import {
-  clearSessionNotice,
-  formatCompleteLoginError,
-  getLoginErrorMessage,
-} from "@/lib/auth-error";
-import { completeLoginSession } from "@/lib/auth-session";
-import { createClient } from "@/lib/supabase/client";
+import { clearSessionNotice } from "@/lib/auth-error";
 import { isValidEmail } from "@/lib/validation";
 import { LoginFooter } from "./login-footer";
 
@@ -76,48 +70,27 @@ export function LoginForm({
     const cleanedIdentifier = identifier.trim().toLowerCase();
 
     try {
-      const supabase = createClient();
-      let { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanedIdentifier,
-        password,
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanedIdentifier, password }),
+        cache: "no-store",
       });
 
-      if (error && password.trim() !== password) {
-        const retry = await supabase.auth.signInWithPassword({
-          email: cleanedIdentifier,
-          password: password.trim(),
-        });
-        if (!retry.error && retry.data.session) {
-          data = retry.data;
-          error = null;
-        }
-      }
+      const payload = (await response.json().catch(() => null)) as {
+        destination?: string;
+        message?: string;
+      } | null;
 
-      if (error) {
-        setAuthError(getLoginErrorMessage(error));
+      if (!response.ok) {
+        setAuthError(payload?.message || "Invalid email or password.");
         return;
       }
 
-      if (!data.session) {
-        setAuthError("Sign-in succeeded, but no session was created. Please try again.");
-        return;
-      }
-
-      const { destination } = await completeLoginSession(
-        data.session.access_token,
-      );
-      router.replace(destination);
+      router.replace(payload?.destination || "/dashboard/student");
       router.refresh();
-    } catch (err) {
-      setAuthError(
-        formatCompleteLoginError(err, {
-          forbiddenMessage: "This account is not authorized to sign in.",
-          timeoutMessage: "The login request timed out. Please try again.",
-          networkMessage:
-            "Unable to reach the login service. Check your connection.",
-          fallbackMessage: "Unable to complete sign-in. Please try again.",
-        }),
-      );
+    } catch {
+      setAuthError("Unable to reach the login service. Check your connection.");
     } finally {
       setIsSubmitting(false);
     }
@@ -139,17 +112,27 @@ export function LoginForm({
     setIsResetting(true);
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        identifier.trim(),
-      );
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: identifier.trim() }),
+        cache: "no-store",
+      });
 
-      if (error) {
-        setAuthError("The reset link could not be sent. Please try again.");
+      const payload = (await response.json().catch(() => null)) as {
+        message?: string;
+      } | null;
+
+      if (!response.ok) {
+        setAuthError(
+          payload?.message || "The reset link could not be sent. Please try again.",
+        );
         return;
       }
 
-      setStatusMessage("Check your email for password reset link.");
+      setStatusMessage(
+        payload?.message || "Check your email for password reset link.",
+      );
     } catch {
       setAuthError("The reset link could not be sent. Please try again.");
     } finally {

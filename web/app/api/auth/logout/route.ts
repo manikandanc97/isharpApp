@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
         })
         .catch(() => undefined);
     }
-    const supabase = await createClient();
+    const supabase = await createClient(isSecureCookieContext(request));
     await supabase.auth.signOut();
   } catch {
     // An unavailable auth service should not trap the browser on a protected page.

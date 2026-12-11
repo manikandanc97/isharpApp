@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { ApiClientError } from '@/lib/api-client';
@@ -14,7 +15,6 @@ import {
   getOAuthCallbackState,
   OAUTH_POPUP_CHANNEL,
   OAUTH_POPUP_COOKIE,
-  OAUTH_POPUP_RESULT_KEY,
   type OAuthCallbackState,
 } from '@/lib/oauth-flow';
 import { createClient } from '@/lib/supabase/server';
@@ -41,25 +41,21 @@ function popupResultResponse(
     | { type: 'isharp:oauth-complete'; destination: string }
     | { type: 'isharp:oauth-error'; state: string },
 ) {
+  const nonce = randomUUID();
   const serializedResult = JSON.stringify(result).replace(/</g, '\\u003c');
   const serializedOrigin = JSON.stringify(request.nextUrl.origin);
-  const serializedStorageKey = JSON.stringify(OAUTH_POPUP_RESULT_KEY);
   const serializedChannel = JSON.stringify(OAUTH_POPUP_CHANNEL);
   const html = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8"><title>Google sign-in</title></head>
   <body>
     <p id="status">Completing Google sign-in&hellip;</p>
-    <script>
+    <script nonce="${nonce}">
       const result = ${serializedResult};
       try {
         const channel = new BroadcastChannel(${serializedChannel});
         channel.postMessage(result);
         channel.close();
-      } catch {}
-      try {
-        localStorage.setItem(${serializedStorageKey}, JSON.stringify(result));
-        localStorage.removeItem(${serializedStorageKey});
       } catch {}
       if (window.opener) window.opener.postMessage(result, ${serializedOrigin});
       window.close();
@@ -74,7 +70,7 @@ function popupResultResponse(
     headers: {
       'Cache-Control': 'no-store',
       'Content-Security-Policy':
-        "default-src 'none'; script-src 'unsafe-inline'",
+        `default-src 'none'; script-src 'nonce-${nonce}'`,
       'Content-Type': 'text/html; charset=utf-8',
     },
   });
@@ -102,7 +98,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const supabase = await createClient();
+    const secure = isSecureCookieContext(request);
+    const supabase = await createClient(secure);
     const { data, error } = await supabase.auth.exchangeCodeForSession(
       request.nextUrl.searchParams.get('code')!,
     );
@@ -119,7 +116,6 @@ export async function GET(request: NextRequest) {
 
     const { returnUrl } = readAuthRedirectCookiesFromRequest(request);
     const destination = resolvePostAuthDestination(session, returnUrl);
-    const secure = isSecureCookieContext(request);
 
     const response = isPopup
       ? popupResultResponse(request, {

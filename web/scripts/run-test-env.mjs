@@ -79,11 +79,66 @@ if (testSupabaseRef && deniedProdRefs.has(testSupabaseRef)) {
   process.exit(1);
 }
 
-const child = spawn(command, args, {
-  stdio: 'inherit',
-  env,
-  shell: process.platform === 'win32',
-});
+function isNodeExecutableScript(filePath) {
+  if (!fs.existsSync(filePath)) return false;
+  if (/\.(?:m?js|cjs)$/i.test(filePath)) return true;
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const buf = Buffer.alloc(128);
+      const bytesRead = fs.readSync(fd, buf, 0, buf.length, 0);
+      const firstLine = buf.toString('utf-8', 0, bytesRead).split(/\r?\n/, 1)[0] ?? '';
+      return /^#!.*\bnode\b/i.test(firstLine);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+function resolveNodeBinScript(commandName) {
+  if (/[/\\]/.test(commandName)) return null;
+  const binDir = path.resolve(process.cwd(), 'node_modules', '.bin');
+  const posixShim = path.join(binDir, commandName);
+  if (fs.existsSync(posixShim)) {
+    const content = fs.readFileSync(posixShim, 'utf-8');
+    for (const match of content.matchAll(/\$basedir(?:_win)?\/([^"\s]+)/g)) {
+      if (match[1]) {
+        const target = path.resolve(binDir, match[1].replace(/^[/\\]+/, ''));
+        if (isNodeExecutableScript(target)) {
+          return target;
+        }
+      }
+    }
+  }
+  const cmdShim = path.join(binDir, `${commandName}.cmd`);
+  if (fs.existsSync(cmdShim)) {
+    const content = fs.readFileSync(cmdShim, 'utf-8');
+    for (const match of content.matchAll(/%dp0%\\([^"\r\n]+)/gi)) {
+      if (match[1]) {
+        const target = path.resolve(binDir, match[1].replace(/^[/\\]+/, ''));
+        if (isNodeExecutableScript(target)) {
+          return target;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+const nodeScript = resolveNodeBinScript(command);
+const child = nodeScript
+  ? spawn(process.execPath, [nodeScript, ...args], {
+      stdio: 'inherit',
+      env,
+      shell: false,
+    })
+  : spawn(command, args, {
+      stdio: 'inherit',
+      env,
+      shell: false,
+    });
 
 child.on('exit', (code, signal) => {
   if (signal) {

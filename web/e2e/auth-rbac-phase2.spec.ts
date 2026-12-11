@@ -467,9 +467,18 @@ test.describe('Phase 2 RBAC & Security Boundaries (Live API)', () => {
   test('enforces rate limiting on POST /api/auth/login-failed', async ({
     request,
   }) => {
+    const unauthRes = await request.post(`${API_BASE}/api/auth/login-failed`, {
+      data: { email: 'rate.limit.test@example.com', reason: 'Unauthenticated probe' },
+    });
+    expect(unauthRes.status()).toBe(401);
+
+    const internalSecret = process.env.INTERNAL_AUTH_AUDIT_SECRET;
+    test.skip(!internalSecret, 'INTERNAL_AUTH_AUDIT_SECRET is required');
+
     let saw429 = false;
     for (let i = 0; i < 12; i++) {
       const res = await request.post(`${API_BASE}/api/auth/login-failed`, {
+        headers: { 'x-internal-auth-secret': internalSecret! },
         data: { email: 'rate.limit.test@example.com', reason: 'E2E rate limit probe' },
       });
       if (res.status() === 429) {

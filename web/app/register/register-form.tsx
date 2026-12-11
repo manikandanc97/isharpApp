@@ -16,13 +16,6 @@ import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { Stack } from "@/components/layout/layout-primitives";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
-import { getSignupErrorMessage } from "@/lib/auth-error";
-import { getAuthenticatedSession } from "@/lib/auth-session";
-import {
-  buildOAuthCallbackUrl,
-  getPostAuthDestination,
-} from "@/lib/oauth-flow";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   validateRegistration,
@@ -70,38 +63,46 @@ export function RegisterForm() {
     setIsSubmitting(true);
 
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          emailRedirectTo: buildOAuthCallbackUrl(window.location.origin),
-        },
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password,
+          confirmPassword,
+        }),
+        cache: "no-store",
       });
 
-      if (error) {
-        if (isMountedRef.current) setAuthError(getSignupErrorMessage(error));
+      const payload = (await response.json().catch(() => null)) as {
+        code?: string;
+        confirmed?: boolean;
+        destination?: string;
+        email?: string;
+        message?: string;
+      } | null;
+
+      if (!response.ok) {
+        if (isMountedRef.current) {
+          setAuthError(
+            payload?.code === "existing-account"
+              ? "existing-account"
+              : payload?.message ||
+                  "Something went wrong. Please try again or contact I-Sharp support.",
+          );
+        }
         return;
       }
 
-      if (
-        Array.isArray(data.user?.identities) &&
-        data.user.identities.length === 0
-      ) {
-        if (isMountedRef.current) setAuthError("existing-account");
-        return;
-      }
-
-      if (data.session?.access_token) {
-        const session = await getAuthenticatedSession(
-          data.session.access_token,
-        );
-        router.replace(getPostAuthDestination(session));
+      if (payload?.confirmed && payload.destination) {
+        router.replace(payload.destination);
         router.refresh();
         return;
       }
 
-      if (isMountedRef.current) setConfirmationEmail(normalizedEmail);
+      if (isMountedRef.current) {
+        setConfirmationEmail(payload?.email || normalizedEmail);
+      }
     } catch {
       if (isMountedRef.current) {
         setAuthError(

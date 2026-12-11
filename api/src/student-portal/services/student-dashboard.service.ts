@@ -1,10 +1,29 @@
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import {
+  buildQuestionMediaProxyUrl,
+} from '../../question-bank/question-media-path.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { StudentTestQueryService } from './student-test-query.service.js';
 
 @Injectable()
 export class StudentDashboardService {
   private readonly testQuery: StudentTestQueryService;
+  private sharedCatalogCache: {
+    data: {
+      courses: unknown[];
+      recentQuestions: unknown[];
+      summary: [number, number, number, number];
+      seriesList: unknown[];
+    };
+    expiresAt: number;
+  } | null = null;
+  private sharedCatalogInFlight: Promise<{
+    courses: unknown[];
+    recentQuestions: unknown[];
+    summary: [number, number, number, number];
+    seriesList: unknown[];
+  }> | null = null;
+  private readonly SHARED_CATALOG_TTL_MS = 15_000;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -13,30 +32,17 @@ export class StudentDashboardService {
     this.testQuery = testQuery ?? new StudentTestQueryService(prisma);
   }
 
-  async getDashboard(profileId: string | null) {
-    if (!profileId) {
-      throw new ForbiddenException('An active student profile is required');
+  private async getSharedCatalog(now: Date) {
+    const nowMs = Date.now();
+    if (this.sharedCatalogCache && this.sharedCatalogCache.expiresAt > nowMs) {
+      return this.sharedCatalogCache.data;
+    }
+    if (this.sharedCatalogInFlight) {
+      return this.sharedCatalogInFlight;
     }
 
-    const now = new Date();
-    const [profile, courses, recentQuestions, summary] =
-      await Promise.all([
-        this.prisma.userProfile.findUnique({
-          where: { id: profileId },
-          select: {
-            id: true,
-            displayName: true,
-            email: true,
-            institutionMembership: {
-              select: {
-                studentId: true,
-                studentCategory: true,
-                paymentStatus: true,
-                paidAccessUntil: true,
-              },
-            },
-          },
-        }),
+    const promise = (async () => {
+      const [courses, recentQuestions, summary, seriesList] = await Promise.all([
         this.prisma.course.findMany({
           where: { isActive: true },
           select: {
@@ -82,6 +88,19 @@ export class StudentDashboardService {
               subject: { isActive: true },
             },
             OR: [{ chapterId: null }, { chapter: { isActive: true } }],
+            assessmentQuestions: {
+              none: {
+                assessmentTest: {
+                  isCancelled: false,
+                  OR: [
+                    { isActive: false },
+                    { scheduledAt: { gt: now } },
+                    { availableUntil: { gt: now } },
+                    { testSeries: { isActive: false } },
+                  ],
+                },
+              },
+            },
           },
           select: {
             id: true,
@@ -136,17 +155,93 @@ export class StudentDashboardService {
             },
           }),
         ]),
+        this.testQuery.fetchActiveTestSeries(),
+      ]);
+
+      const data = { courses, recentQuestions, summary, seriesList };
+      this.sharedCatalogCache = {
+        data,
+        expiresAt: Date.now() + this.SHARED_CATALOG_TTL_MS,
+      };
+      return data;
+    })().finally(() => {
+      if (this.sharedCatalogInFlight === promise) {
+        this.sharedCatalogInFlight = null;
+      }
+    });
+
+    this.sharedCatalogInFlight = promise;
+    return promise;
+  }
+
+  async getDashboard(profileId: string | null) {
+    if (!profileId) {
+      throw new ForbiddenException('An active student profile is required');
+    }
+
+    const now = new Date();
+    const [profile, sharedCatalog, publishedAssessmentTests, analytics] =
+      await Promise.all([
+        this.prisma.userProfile.findUnique({
+          where: { id: profileId },
+          select: {
+            id: true,
+            displayName: true,
+            email: true,
+            institutionMembership: {
+              select: {
+                studentId: true,
+                studentCategory: true,
+                paymentStatus: true,
+                paidAccessUntil: true,
+              },
+            },
+          },
+        }),
+        this.getSharedCatalog(now),
+        this.testQuery.getPublishedAssessmentTests(profileId),
+        this.computeStudentAnalytics(profileId),
       ]);
 
     if (!profile?.institutionMembership) {
       throw new ForbiddenException('Student access record is required');
     }
 
-    const [publishedAssessmentTests, seriesList, analytics] = await Promise.all([
-      this.testQuery.getPublishedAssessmentTests(profileId),
-      this.testQuery.fetchActiveTestSeries(),
-      this.computeStudentAnalytics(profileId),
-    ]);
+    const { courses, recentQuestions, summary, seriesList } = sharedCatalog as {
+      courses: Array<{
+        id: string;
+        code: string;
+        title: string;
+        description: string | null;
+        courseSubjects: Array<{
+          subject: {
+            id: string;
+            code: string;
+            name: string;
+            description: string | null;
+          };
+          _count: { chapters: number; questions: number };
+        }>;
+      }>;
+      recentQuestions: Array<{
+        id: string;
+        externalId: string | null;
+        type: string;
+        language: string;
+        difficulty: string;
+        textEn: string;
+        textTa: string | null;
+        questionImageUrl: string | null;
+        updatedAt: Date;
+        chapter: { id: string; title: string } | null;
+        courseSubject: {
+          course: { id: string; code: string; title: string };
+          subject: { id: string; code: string; name: string };
+        };
+      }>;
+      summary: [number, number, number, number];
+      seriesList: Awaited<ReturnType<StudentTestQueryService['fetchActiveTestSeries']>>;
+    };
     const publishedTestSeries = this.testQuery.groupTestsIntoSeries(
       seriesList,
       publishedAssessmentTests,
@@ -228,7 +323,10 @@ export class StudentDashboardService {
         difficulty: question.difficulty,
         textEn: question.textEn,
         textTa: question.textTa,
-        questionImageUrl: question.questionImageUrl,
+        questionImageUrl: buildQuestionMediaProxyUrl(question.questionImageUrl, {
+          scope: 'dpp',
+          questionId: question.id,
+        }),
         updatedAt: question.updatedAt.toISOString(),
         chapter: question.chapter,
         course: question.courseSubject.course,

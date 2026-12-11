@@ -69,6 +69,35 @@ export class DemoEvaluationService {
     );
   }
 
+  async getActiveAttemptForVisitor(
+    visitorId: string,
+  ): Promise<{ attempt: Record<string, unknown> | null }> {
+    const active = await this.prisma.demoAttempt.findFirst({
+      where: {
+        visitorId,
+        isPreview: false,
+        status: 'IN_PROGRESS',
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, expiresAt: true },
+    });
+
+    if (!active) {
+      return { attempt: null };
+    }
+
+    if (new Date() > active.expiresAt) {
+      await this.finalizeAttempt(active.id, visitorId, 'EXPIRED');
+      return { attempt: null };
+    }
+
+    const pkg = await this.getAttemptForClient(active.id, visitorId, false);
+    if (pkg.status !== 'IN_PROGRESS') {
+      return { attempt: null };
+    }
+    return { attempt: pkg };
+  }
+
   async submitAttempt(
     attemptId: string,
     visitorId: string,
@@ -185,6 +214,41 @@ export class DemoEvaluationService {
     );
 
     await this.prisma.$transaction(async (tx) => {
+      if (typeof tx.demoAttempt.updateMany === 'function') {
+        const claimed = await tx.demoAttempt.updateMany({
+          where: { id: attemptId, status: 'IN_PROGRESS' },
+          data: {
+            status: targetStatus,
+            submittedAt: now,
+            timeSpentSeconds: elapsedSeconds,
+            totalScore: evaluation.totalScore,
+            correctCount: evaluation.correctCount,
+            incorrectCount: evaluation.incorrectCount,
+            unansweredCount: evaluation.unansweredCount,
+            accuracyPercentage: evaluation.accuracy,
+            resultSnapshot: evaluation.resultSnapshot as never,
+          },
+        });
+        if (claimed.count === 0) {
+          return;
+        }
+      } else {
+        await tx.demoAttempt.update({
+          where: { id: attemptId },
+          data: {
+            status: targetStatus,
+            submittedAt: now,
+            timeSpentSeconds: elapsedSeconds,
+            totalScore: evaluation.totalScore,
+            correctCount: evaluation.correctCount,
+            incorrectCount: evaluation.incorrectCount,
+            unansweredCount: evaluation.unansweredCount,
+            accuracyPercentage: evaluation.accuracy,
+            resultSnapshot: evaluation.resultSnapshot as never,
+          },
+        });
+      }
+
       if (typeof tx.demoAttemptQuestion.updateMany === 'function') {
         const buckets = new Map<
           string,
@@ -220,21 +284,6 @@ export class DemoEvaluationService {
           });
         }
       }
-
-      await tx.demoAttempt.update({
-        where: { id: attemptId },
-        data: {
-          status: targetStatus,
-          submittedAt: now,
-          timeSpentSeconds: elapsedSeconds,
-          totalScore: evaluation.totalScore,
-          correctCount: evaluation.correctCount,
-          incorrectCount: evaluation.incorrectCount,
-          unansweredCount: evaluation.unansweredCount,
-          accuracyPercentage: evaluation.accuracy,
-          resultSnapshot: evaluation.resultSnapshot as never,
-        },
-      });
 
       if (!attempt.isPreview) {
         if (attempt.leadId) {
