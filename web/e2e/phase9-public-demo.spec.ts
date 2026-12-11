@@ -120,7 +120,7 @@ function makeSyntheticPhone(seedOffset: number): string {
 async function signInAdmin(page: import('@playwright/test').Page) {
   await page.goto('/administration', { waitUntil: 'domcontentloaded' });
   const res = await page.request.post('/api/auth/admin-login', {
-    data: { email: 'e2e.admin.a@example.com', password: TEST_PASSWORD },
+    data: { email: 'admin.primary@example.com', password: TEST_PASSWORD },
   });
   expect(res.status()).toBe(200);
 }

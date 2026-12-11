@@ -34,7 +34,7 @@ test.describe('Checkpoint 3 Private Media, DPP & Demo Lifecycle Security', () =>
       await adminPage.goto('/administration', { waitUntil: 'domcontentloaded' });
       const loginRes = await adminPage.request.post('/api/auth/admin-login', {
         data: {
-          email: 'e2e.admin.a@example.com',
+          email: 'admin.primary@example.com',
           password: PASSWORD,
         },
       });
@@ -92,7 +92,7 @@ test.describe('Checkpoint 3 Private Media, DPP & Demo Lifecycle Security', () =>
         await studentPage.goto('/login', { waitUntil: 'domcontentloaded' });
         const studentLogin = await studentPage.request.post('/api/auth/login', {
           data: {
-            email: 'e2e.internal.a@example.com',
+            email: 'student.internal.one@example.com',
             password: PASSWORD,
           },
         });
@@ -136,7 +136,7 @@ test.describe('Checkpoint 3 Private Media, DPP & Demo Lifecycle Security', () =>
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
     const loginRes = await page.request.post('/api/auth/login', {
       data: {
-        email: 'e2e.internal.a@example.com',
+        email: 'student.internal.one@example.com',
         password: PASSWORD,
       },
     });

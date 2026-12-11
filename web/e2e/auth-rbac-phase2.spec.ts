@@ -205,8 +205,8 @@ test.describe('Phase 2 Admin Authentication & Session Management', () => {
   test.skip(!TEST_PASSWORD, 'E2E_TEST_ACCOUNT_PASSWORD must be set');
 
   for (const [label, adminEmail] of [
-    ['Admin A', 'e2e.admin.a@example.com'],
-    ['Admin B', 'e2e.admin.b@example.com'],
+    ['Admin A', 'admin.primary@example.com'],
+    ['Admin B', 'admin.secondary@example.com'],
   ] as const) {
     test(`${label} login, refresh persistence, logout, and back-button protection`, async ({
       page,
@@ -245,7 +245,7 @@ test.describe('Phase 2 Admin Authentication & Session Management', () => {
     await fillAndSubmitLogin(
       page,
       '/administration',
-      'e2e.admin.a@example.com',
+      'admin.primary@example.com',
       'WrongPassword999!',
     );
     await expect(
@@ -283,7 +283,7 @@ test.describe('Phase 2 Admin Authentication & Session Management', () => {
     await fillAndSubmitLogin(
       page,
       '/administration',
-      'e2e.admin.a@example.com',
+      'admin.primary@example.com',
       TEST_PASSWORD!,
     );
     await page.waitForURL(/\/admin(?:\/|$)/, { timeout: 20_000 });
@@ -301,7 +301,7 @@ test.describe('Phase 2 Student Authentication & Redirects', () => {
     await fillAndSubmitLogin(
       page,
       '/login',
-      'e2e.internal.b@example.com',
+      'student.internal.two@example.com',
       TEST_PASSWORD!,
     );
     await page.waitForURL(/\/dashboard\/student(?:\/|$)/, { timeout: 20_000 });
@@ -316,7 +316,7 @@ test.describe('Phase 2 Student Authentication & Redirects', () => {
     await fillAndSubmitLogin(
       page,
       '/login',
-      'e2e.external.b@example.com',
+      'student.external.pending@example.com',
       TEST_PASSWORD!,
     );
     await page.waitForURL(/\/plans(?:\/|$)/, { timeout: 20_000 });
@@ -336,9 +336,9 @@ test.describe('Phase 2 RBAC & Security Boundaries (Live API)', () => {
     request,
   }) => {
     const manifest = loadManifest();
-    const adminAToken = await getSupabaseAccessToken('e2e.admin.a@example.com');
-    const internalAToken = await getSupabaseAccessToken('e2e.internal.a@example.com');
-    const externalBToken = await getSupabaseAccessToken('e2e.external.b@example.com');
+    const adminAToken = await getSupabaseAccessToken('admin.primary@example.com');
+    const internalAToken = await getSupabaseAccessToken('student.internal.one@example.com');
+    const externalBToken = await getSupabaseAccessToken('student.external.pending@example.com');
 
     // 1. Anonymous requests -> 401
     for (const endpoint of [

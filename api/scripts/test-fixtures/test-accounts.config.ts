@@ -29,22 +29,22 @@ export const DENIED_PRODUCTION_PROJECT_REF = 'ldaybhncioizkwfybndt';
 export const TEST_FIXTURE_ACCOUNTS: readonly TestFixtureAccountSpec[] = [
   {
     key: 'admin-a',
-    email: 'e2e.admin.a@example.com',
-    displayName: 'Test Admin A',
+    email: 'admin.primary@example.com',
+    displayName: 'Primary Test Admin',
     role: 'ADMIN',
     membership: null,
   },
   {
     key: 'admin-b',
-    email: 'e2e.admin.b@example.com',
-    displayName: 'Test Admin B',
+    email: 'admin.secondary@example.com',
+    displayName: 'Secondary Test Admin',
     role: 'ADMIN',
     membership: null,
   },
   {
     key: 'internal-a',
-    email: 'e2e.internal.a@example.com',
-    displayName: 'Test Internal Student A',
+    email: 'student.internal.one@example.com',
+    displayName: 'Internal Student One',
     role: 'STUDENT',
     membership: {
       studentCategory: StudentCategory.INTERNAL,
@@ -56,8 +56,8 @@ export const TEST_FIXTURE_ACCOUNTS: readonly TestFixtureAccountSpec[] = [
   },
   {
     key: 'internal-b',
-    email: 'e2e.internal.b@example.com',
-    displayName: 'Test Internal Student B',
+    email: 'student.internal.two@example.com',
+    displayName: 'Internal Student Two',
     role: 'STUDENT',
     membership: {
       studentCategory: StudentCategory.INTERNAL,
@@ -69,8 +69,8 @@ export const TEST_FIXTURE_ACCOUNTS: readonly TestFixtureAccountSpec[] = [
   },
   {
     key: 'external-a',
-    email: 'e2e.external.a@example.com',
-    displayName: 'Test External Student A',
+    email: 'student.external.paid@example.com',
+    displayName: 'External Student (Paid)',
     role: 'STUDENT',
     membership: {
       studentCategory: StudentCategory.EXTERNAL,
@@ -82,8 +82,8 @@ export const TEST_FIXTURE_ACCOUNTS: readonly TestFixtureAccountSpec[] = [
   },
   {
     key: 'external-b',
-    email: 'e2e.external.b@example.com',
-    displayName: 'Test External Student B',
+    email: 'student.external.pending@example.com',
+    displayName: 'External Student (Pending)',
     role: 'STUDENT',
     membership: {
       studentCategory: StudentCategory.EXTERNAL,

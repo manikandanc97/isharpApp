@@ -5,7 +5,7 @@ const TEST_PASSWORD = process.env.E2E_TEST_ACCOUNT_PASSWORD || '';
 async function signInAdmin(page: import('@playwright/test').Page) {
   await page.goto('/administration', { waitUntil: 'domcontentloaded' });
   const res = await page.request.post('/api/auth/admin-login', {
-    data: { email: 'e2e.admin.a@example.com', password: TEST_PASSWORD },
+    data: { email: 'admin.primary@example.com', password: TEST_PASSWORD },
   });
   expect(res.status()).toBe(200);
 }
@@ -81,7 +81,7 @@ test.describe('Phase 7 — CBT Exam Engine E2E', () => {
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentPage, 'e2e.internal.a@example.com');
+      await signInStudent(studentPage, 'student.internal.one@example.com');
 
       // Create 4 questions: 2 PHYSICS, 2 CHEMISTRY
       createdQuestionIds.push(
@@ -339,7 +339,7 @@ test.describe('Phase 7 — CBT Exam Engine E2E', () => {
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentPage, 'e2e.internal.a@example.com');
+      await signInStudent(studentPage, 'student.internal.one@example.com');
 
       const q1Id = await createNeetQuestion(adminPage, {
         externalId: `${runTag}-P1`,
@@ -458,9 +458,9 @@ test.describe('Phase 7 — CBT Exam Engine E2E', () => {
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentAPage1, 'e2e.internal.a@example.com');
-      await signInStudent(studentBPage, 'e2e.internal.b@example.com');
-      await signInStudent(unpaidPage, 'e2e.external.b@example.com');
+      await signInStudent(studentAPage1, 'student.internal.one@example.com');
+      await signInStudent(studentBPage, 'student.internal.two@example.com');
+      await signInStudent(unpaidPage, 'student.external.pending@example.com');
 
       for (let i = 1; i <= 3; i++) {
         createdQuestionIds.push(

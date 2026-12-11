@@ -46,8 +46,8 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
   }) => {
     test.setTimeout(120_000);
 
-    const adminAToken = await getSupabaseAccessToken('e2e.admin.a@example.com');
-    const studentToken = await getSupabaseAccessToken('e2e.internal.a@example.com');
+    const adminAToken = await getSupabaseAccessToken('admin.primary@example.com');
+    const studentToken = await getSupabaseAccessToken('student.internal.one@example.com');
 
     const catalogRes = await request.get(`${API_BASE}/api/admin/catalog`, {
       headers: { Authorization: `Bearer ${adminAToken}` },
@@ -105,7 +105,7 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
       createdChapterId = chBody.id;
 
       // 1. Admin A opens /admin/courses, selects the new subject, and opens TopicManagementDialog
-      await signInAsAdmin(pageA, 'e2e.admin.a@example.com');
+      await signInAsAdmin(pageA, 'admin.primary@example.com');
       await pageA.goto('/admin/courses', { waitUntil: 'domcontentloaded' });
       await expect(pageA.getByText(subjectName).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
       await pageA.getByText(subjectName).locator('visible=true').first().click();
@@ -151,7 +151,7 @@ test.describe('Phase 3.2 — Chapter Topic Persistence', () => {
       });
 
       // 6. Admin B signs in and verifies persistence, then clears localStorage and reloads
-      await signInAsAdmin(pageB, 'e2e.admin.b@example.com');
+      await signInAsAdmin(pageB, 'admin.secondary@example.com');
       await pageB.goto('/admin/courses', { waitUntil: 'domcontentloaded' });
       await expect(pageB.getByText(subjectName).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
       await pageB.getByText(subjectName).locator('visible=true').first().click();

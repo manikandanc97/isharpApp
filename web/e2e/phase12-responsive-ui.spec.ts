@@ -74,7 +74,7 @@ async function assertDialogFitsViewport(page: Page, contextLabel: string) {
 async function signInAdmin(page: Page) {
   await page.goto('/administration', { waitUntil: 'domcontentloaded' });
   const res = await page.request.post('/api/auth/admin-login', {
-    data: { email: 'e2e.admin.a@example.com', password: TEST_PASSWORD },
+    data: { email: 'admin.primary@example.com', password: TEST_PASSWORD },
   });
   expect(res.status()).toBe(200);
 }
@@ -247,7 +247,7 @@ test.describe('Phase 12 — Responsive & UI Verification (360px, 768px, 1440px)'
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await signInStudent(page, 'e2e.internal.a@example.com');
+    await signInStudent(page, 'student.internal.one@example.com');
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -311,7 +311,7 @@ test.describe('Phase 12 — Responsive & UI Verification (360px, 768px, 1440px)'
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentPage, 'e2e.internal.a@example.com');
+      await signInStudent(studentPage, 'student.internal.one@example.com');
 
       createdQuestionIds.push(
         await createNeetQuestion(adminPage, {

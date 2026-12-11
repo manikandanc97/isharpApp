@@ -7,7 +7,7 @@ test.describe('Phase 1.4 Authentication Smoke Tests', () => {
 
   test('Admin A signs in at /administration and lands on /admin', async ({ page }) => {
     await page.goto('/administration', { waitUntil: 'domcontentloaded' });
-    await page.locator('input[type="email"]').fill('e2e.admin.a@example.com');
+    await page.locator('input[type="email"]').fill('admin.primary@example.com');
     await page.locator('input[type="password"]').fill(TEST_PASSWORD!);
     await page.locator('button[type="submit"]').click();
 
@@ -17,7 +17,7 @@ test.describe('Phase 1.4 Authentication Smoke Tests', () => {
 
   test('Internal Student A signs in at /login and lands on /dashboard/student', async ({ page }) => {
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await page.locator('input[type="email"]:visible').fill('e2e.internal.a@example.com');
+    await page.locator('input[type="email"]:visible').fill('student.internal.one@example.com');
     await page.locator('input[type="password"]:visible').fill(TEST_PASSWORD!);
     await page.locator('button[type="submit"]:visible').click();
 
@@ -29,7 +29,7 @@ test.describe('Phase 1.4 Authentication Smoke Tests', () => {
     page,
   }) => {
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await page.locator('input[type="email"]:visible').fill('e2e.external.a@example.com');
+    await page.locator('input[type="email"]:visible').fill('student.external.paid@example.com');
     await page.locator('input[type="password"]:visible').fill(TEST_PASSWORD!);
     await page.locator('button[type="submit"]:visible').click();
 
@@ -42,8 +42,8 @@ test.describe('Phase 1.4 Authentication Smoke Tests', () => {
   }) => {
     await page.goto('/administration', { waitUntil: 'networkidle' });
     const adminEmail = page.locator('input[type="email"]:visible');
-    await adminEmail.fill('e2e.external.b@example.com');
-    await expect(adminEmail).toHaveValue('e2e.external.b@example.com');
+    await adminEmail.fill('student.external.pending@example.com');
+    await expect(adminEmail).toHaveValue('student.external.pending@example.com');
     await page.locator('input[type="password"]:visible').fill(TEST_PASSWORD!);
     await page.locator('button[type="submit"]:visible').click();
 
@@ -54,8 +54,8 @@ test.describe('Phase 1.4 Authentication Smoke Tests', () => {
 
     await page.goto('/login', { waitUntil: 'networkidle' });
     const studentEmail = page.locator('input[type="email"]:visible');
-    await studentEmail.fill('e2e.external.b@example.com');
-    await expect(studentEmail).toHaveValue('e2e.external.b@example.com');
+    await studentEmail.fill('student.external.pending@example.com');
+    await expect(studentEmail).toHaveValue('student.external.pending@example.com');
     await page.locator('input[type="password"]:visible').fill(TEST_PASSWORD!);
     await page.locator('button[type="submit"]:visible').click();
 

@@ -8,7 +8,7 @@ async function signInAsAdminA(page: import('@playwright/test').Page) {
   const passwordInput = page.locator('input[type="password"]');
   const submitButton = page.locator('button[type="submit"]');
 
-  await emailInput.fill('e2e.admin.a@example.com');
+  await emailInput.fill('admin.primary@example.com');
   await passwordInput.fill(TEST_PASSWORD!);
   await expect(submitButton).toBeEnabled({ timeout: 15_000 });
   await submitButton.click();
@@ -49,13 +49,13 @@ test.describe('Phase 3 Section 3 — Security Regression Preflight', () => {
     const passwordInput = page.locator('input[type="password"]');
     const submitButton = page.locator('button[type="submit"]');
 
-    await emailInput.fill('e2e.admin.a@example.com');
+    await emailInput.fill('admin.primary@example.com');
     await passwordInput.fill(TEST_PASSWORD!);
     await expect(submitButton).toBeEnabled({ timeout: 15_000 });
     await passwordInput.press('Enter');
 
     await page.waitForURL(/\/admin(?:\/|$)/, { timeout: 25_000 });
-    expect(page.url()).not.toContain('e2e.admin.a');
+    expect(page.url()).not.toContain('admin.primary');
   });
 });
 

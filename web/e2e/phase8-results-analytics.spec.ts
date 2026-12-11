@@ -6,7 +6,7 @@ const TEST_PASSWORD = process.env.E2E_TEST_ACCOUNT_PASSWORD || '';
 async function signInAdmin(page: import('@playwright/test').Page) {
   await page.goto('/administration', { waitUntil: 'domcontentloaded' });
   const res = await page.request.post('/api/auth/admin-login', {
-    data: { email: 'e2e.admin.a@example.com', password: TEST_PASSWORD },
+    data: { email: 'admin.primary@example.com', password: TEST_PASSWORD },
   });
   expect(res.status()).toBe(200);
 }
@@ -191,8 +191,8 @@ test.describe('Phase 8 — Results & Analytics E2E', () => {
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentAPage, 'e2e.internal.a@example.com');
-      await signInStudent(studentBPage, 'e2e.internal.b@example.com');
+      await signInStudent(studentAPage, 'student.internal.one@example.com');
+      await signInStudent(studentBPage, 'student.internal.two@example.com');
 
       // 4 NEET questions: 2 Physics, 1 Chemistry, 1 Biology
       createdQuestionIds.push(
@@ -499,7 +499,7 @@ test.describe('Phase 8 — Results & Analytics E2E', () => {
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentPage, 'e2e.internal.a@example.com');
+      await signInStudent(studentPage, 'student.internal.one@example.com');
 
       const qId = await createNeetQuestion(adminPage, {
         externalId: `${runTag}-P1`,

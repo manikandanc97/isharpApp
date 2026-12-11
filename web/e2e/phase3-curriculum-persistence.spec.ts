@@ -46,8 +46,8 @@ test.describe('Phase 3.2 — Database-Backed Curriculum Persistence', () => {
   }) => {
     test.setTimeout(120_000);
 
-    const adminAToken = await getSupabaseAccessToken('e2e.admin.a@example.com');
-    const studentToken = await getSupabaseAccessToken('e2e.internal.a@example.com');
+    const adminAToken = await getSupabaseAccessToken('admin.primary@example.com');
+    const studentToken = await getSupabaseAccessToken('student.internal.one@example.com');
 
     const catalogRes = await request.get(`${API_BASE}/api/admin/catalog`, {
       headers: { Authorization: `Bearer ${adminAToken}` },
@@ -91,7 +91,7 @@ test.describe('Phase 3.2 — Database-Backed Curriculum Persistence', () => {
 
     try {
       // 1. Admin A signs in and navigates to /admin/courses
-      await signInAsAdmin(pageA, 'e2e.admin.a@example.com');
+      await signInAsAdmin(pageA, 'admin.primary@example.com');
       await pageA.goto('/admin/courses', { waitUntil: 'domcontentloaded' });
       await expect(pageA.getByText('Subjects / Curriculum')).toBeVisible({
         timeout: 20_000,
@@ -124,7 +124,7 @@ test.describe('Phase 3.2 — Database-Backed Curriculum Persistence', () => {
       createdCourseSubjectId = newCs!.id;
 
       // 3. Admin B in independent browser context sees the same Subject
-      await signInAsAdmin(pageB, 'e2e.admin.b@example.com');
+      await signInAsAdmin(pageB, 'admin.secondary@example.com');
       await pageB.goto('/admin/courses', { waitUntil: 'domcontentloaded' });
       await expect(pageB.getByText(subjectName).first()).toBeVisible({
         timeout: 20_000,

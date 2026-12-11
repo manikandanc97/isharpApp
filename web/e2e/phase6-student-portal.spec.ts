@@ -5,7 +5,7 @@ const TEST_PASSWORD = process.env.E2E_TEST_ACCOUNT_PASSWORD || '';
 async function signInAdmin(page: import('@playwright/test').Page) {
   await page.goto('/administration', { waitUntil: 'domcontentloaded' });
   const res = await page.request.post('/api/auth/admin-login', {
-    data: { email: 'e2e.admin.a@example.com', password: TEST_PASSWORD },
+    data: { email: 'admin.primary@example.com', password: TEST_PASSWORD },
   });
   expect(res.status()).toBe(200);
 }
@@ -44,7 +44,7 @@ test.describe('Phase 6 — Student Portal E2E', () => {
 
     try {
       // 1. Internal student: dashboard, profile, course access, tabs, empty DPP filter
-      await signInStudent(internalPage, 'e2e.internal.a@example.com');
+      await signInStudent(internalPage, 'student.internal.one@example.com');
       const dashRes = await internalPage.request.get('/api/student/dashboard');
       expect(dashRes.status()).toBe(200);
       const dashJson = (await dashRes.json()) as {
@@ -52,7 +52,7 @@ test.describe('Phase 6 — Student Portal E2E', () => {
         session?: { email?: string };
       };
       expect(Array.isArray(dashJson.courses)).toBe(true);
-      expect(dashJson.session?.email).toBe('e2e.internal.a@example.com');
+      expect(dashJson.session?.email).toBe('student.internal.one@example.com');
 
       const profileRes = await internalPage.request.get('/api/profile');
       expect(profileRes.status()).toBe(200);
@@ -101,7 +101,7 @@ test.describe('Phase 6 — Student Portal E2E', () => {
       }
 
       // 2. Paid external student: active access
-      await signInStudent(paidExtPage, 'e2e.external.a@example.com');
+      await signInStudent(paidExtPage, 'student.external.paid@example.com');
       expect((await paidExtPage.request.get('/api/student/dashboard')).status()).toBe(200);
       await paidExtPage.goto('/dashboard/student', { waitUntil: 'domcontentloaded' });
       await expect(
@@ -109,7 +109,7 @@ test.describe('Phase 6 — Student Portal E2E', () => {
       ).toBeVisible({ timeout: 20_000 });
 
       // 3. Pending/unpaid external student: 403 + StudentAccessGate
-      await signInStudent(unpaidExtPage, 'e2e.external.b@example.com');
+      await signInStudent(unpaidExtPage, 'student.external.pending@example.com');
       const unpaidRes = await unpaidExtPage.request.get('/api/student/dashboard');
       expect(unpaidRes.status()).toBe(403);
       await unpaidExtPage.goto('/dashboard/student', { waitUntil: 'domcontentloaded' });
@@ -149,8 +149,8 @@ test.describe('Phase 6 — Student Portal E2E', () => {
 
     try {
       await signInAdmin(adminPage);
-      await signInStudent(studentAPage, 'e2e.internal.a@example.com');
-      await signInStudent(studentBPage, 'e2e.internal.b@example.com');
+      await signInStudent(studentAPage, 'student.internal.one@example.com');
+      await signInStudent(studentBPage, 'student.internal.two@example.com');
 
       // 1. Create 3 PHYSICS questions
       for (let i = 1; i <= 3; i++) {
@@ -368,7 +368,7 @@ test.describe('Phase 6 — Student Portal E2E', () => {
       expect(dppPutRes.status()).toBe(200);
 
       // Fresh browser context ("Device 2") for Student A sees persisted DPP state
-      await signInStudent(studentADevice2Page, 'e2e.internal.a@example.com');
+      await signInStudent(studentADevice2Page, 'student.internal.one@example.com');
       const dppDevice2Res = await studentADevice2Page.request.get(
         `/api/student/dpp/states?questionIds=${targetQId}`,
       );

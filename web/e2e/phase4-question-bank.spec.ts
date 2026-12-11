@@ -18,7 +18,7 @@ async function signInAdmin(page: import('@playwright/test').Page) {
   await page.goto('/administration', { waitUntil: 'domcontentloaded' });
   const loginRes = await page.request.post('/api/auth/admin-login', {
     data: {
-      email: 'e2e.admin.a@example.com',
+      email: 'admin.primary@example.com',
       password: TEST_PASSWORD,
     },
   });
@@ -29,7 +29,7 @@ async function signInStudent(page: import('@playwright/test').Page) {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   const loginRes = await page.request.post('/api/auth/login', {
     data: {
-      email: 'e2e.internal.a@example.com',
+      email: 'student.internal.one@example.com',
       password: TEST_PASSWORD,
     },
   });

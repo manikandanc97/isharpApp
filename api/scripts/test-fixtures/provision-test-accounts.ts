@@ -138,11 +138,15 @@ async function ensureAuthUser(
   supabaseUrl: string,
   serviceRoleKey: string,
   existingByEmail: Map<string, SupabaseAuthUser>,
+  existingById: Map<string, SupabaseAuthUser>,
+  fallbackAuthUserId: string | undefined,
   email: string,
   displayName: string,
   password: string,
 ): Promise<SupabaseAuthUser> {
-  const existing = existingByEmail.get(email.toLowerCase());
+  const existing =
+    existingByEmail.get(email.toLowerCase()) ??
+    (fallbackAuthUserId ? existingById.get(fallbackAuthUserId) : undefined);
   if (existing) {
     return supabaseAdminRequest<SupabaseAuthUser>(
       supabaseUrl,
@@ -151,6 +155,7 @@ async function ensureAuthUser(
       {
         method: 'PUT',
         body: JSON.stringify({
+          email,
           password,
           email_confirm: true,
           user_metadata: { display_name: displayName },
@@ -199,15 +204,35 @@ async function main(): Promise<void> {
         .filter((u) => Boolean(u.email))
         .map((u) => [u.email!.trim().toLowerCase(), u]),
     );
+    const authById = new Map(existingAuthUsers.map((u) => [u.id, u]));
+
+    const manifestByKey = new Map<string, ProvisionedAccountRecord>();
+    if (fs.existsSync(MANIFEST_PATH)) {
+      try {
+        const previousManifest = JSON.parse(
+          fs.readFileSync(MANIFEST_PATH, 'utf-8'),
+        ) as FixtureManifest;
+        if (previousManifest.projectRef === identity.projectRef) {
+          for (const account of previousManifest.accounts ?? []) {
+            manifestByKey.set(account.key, account);
+          }
+        }
+      } catch {
+        // Ignore malformed previous manifest and fall back to email lookup.
+      }
+    }
 
     const provisioned: ProvisionedAccountRecord[] = [];
     let adminAProfileId: string | null = null;
 
     for (const spec of TEST_FIXTURE_ACCOUNTS) {
+      const previousRecord = manifestByKey.get(spec.key);
       const authUser = await ensureAuthUser(
         supabaseUrl,
         serviceRoleKey,
         authByEmail,
+        authById,
+        previousRecord?.authUserId,
         spec.email,
         spec.displayName,
         password,
@@ -274,20 +299,35 @@ async function main(): Promise<void> {
         let trustedStudentId: string | null = null;
 
         if (spec.membership.studentCategory === StudentCategory.INTERNAL) {
-          const trusted = await tx.trustedInstitutionStudent.upsert({
-            where: { email: spec.email },
-            create: {
-              email: spec.email,
-              fullName: spec.displayName,
-              authUserId: authUser.id,
-              isActive: true,
-            },
-            update: {
-              fullName: spec.displayName,
-              authUserId: authUser.id,
-              isActive: true,
-            },
-          });
+          const existingTrusted = previousRecord?.trustedRecordId
+            ? await tx.trustedInstitutionStudent.findUnique({
+                where: { id: previousRecord.trustedRecordId },
+              })
+            : null;
+          const trusted = existingTrusted
+            ? await tx.trustedInstitutionStudent.update({
+                where: { id: existingTrusted.id },
+                data: {
+                  email: spec.email,
+                  fullName: spec.displayName,
+                  authUserId: authUser.id,
+                  isActive: true,
+                },
+              })
+            : await tx.trustedInstitutionStudent.upsert({
+                where: { email: spec.email },
+                create: {
+                  email: spec.email,
+                  fullName: spec.displayName,
+                  authUserId: authUser.id,
+                  isActive: true,
+                },
+                update: {
+                  fullName: spec.displayName,
+                  authUserId: authUser.id,
+                  isActive: true,
+                },
+              });
           trustedRecordId = trusted.id;
           trustedStudentId = trusted.studentId;
         }
