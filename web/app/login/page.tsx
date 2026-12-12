@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   FileCheck2,
   Flame,
@@ -10,7 +9,7 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
-import { BrandLogo } from "@/components/brand-logo";
+import { AuthPageHeader } from "@/components/shared/auth/auth-page-header";
 import { DemoTestCard } from "@/components/demo-test";
 import {
   PageContainer,
@@ -60,47 +59,28 @@ const portalHighlights = [
 export default function LoginPage() {
   return (
     <div className="flex min-h-svh flex-col bg-slate-50/70 font-sans text-slate-900 selection:bg-brand-red selection:text-white antialiased">
-      {/* 01. NAVIGATION HEADER (h-16, max-w-6xl aligned with main content & homepage) */}
-      <header className="sticky top-0 z-50 shrink-0 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl shadow-xs">
-        <PageContainer className="flex h-(--layout-site-header-height) items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            <BrandLogo priority className="h-8.5 sm:h-9.5 w-auto" />
-            <span
-              className="hidden h-5 w-px bg-slate-200 sm:block"
-              aria-hidden="true"
-            />
-            {/* Dual instruction capsule */}
-            <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 shadow-2xs">
-              <span className="size-1.5 rounded-full bg-brand-red animate-pulse" />
-              <span className="font-semibold text-slate-900">தமிழ்</span>
-              <span className="text-slate-400">+</span>
-              <span className="font-semibold text-slate-900">English</span>
-              <span className="h-2 w-px bg-slate-200" aria-hidden="true" />
-              <span className="text-slate-500">Student LMS</span>
-            </div>
+      <AuthPageHeader
+        badge={
+          <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 shadow-2xs">
+            <span className="size-1.5 rounded-full bg-brand-red animate-pulse" />
+            <span className="font-semibold text-slate-900">தமிழ்</span>
+            <span className="text-slate-400">+</span>
+            <span className="font-semibold text-slate-900">English</span>
+            <span className="h-2 w-px bg-slate-200" aria-hidden="true" />
+            <span className="text-slate-500">Student LMS</span>
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/"
-              aria-label="Back to Academy"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
-            >
-              <ArrowLeft className="size-3.5" />
-              <span className="hidden sm:inline">Back to Academy</span>
-            </Link>
-            <span className="hidden h-3.5 w-px bg-slate-200 sm:block" aria-hidden="true" />
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-brand-red transition hover:bg-rose-100 hover:border-rose-300"
-            >
-              <span className="hidden xs:inline">Activate Account</span>
-              <span className="xs:hidden">Register</span>
-              <ArrowRight className="size-3" />
-            </Link>
-          </div>
-        </PageContainer>
-      </header>
+        }
+        rightAction={
+          <Link
+            href="/register"
+            className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-brand-red transition hover:bg-rose-100 hover:border-rose-300"
+          >
+            <span className="hidden xs:inline">Activate Account</span>
+            <span className="xs:hidden">Register</span>
+            <ArrowRight className="size-3" aria-hidden="true" />
+          </Link>
+        }
+      />
 
       {/* 02. MAIN CONTENT AREA */}
       <main className="relative flex min-h-0 flex-1 items-center py-5 sm:py-6 lg:py-7">

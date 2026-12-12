@@ -106,8 +106,9 @@ export function AdminSidebar({
         <div className="flex h-(--layout-app-header-height) items-center justify-between border-b border-slate-100 px-(--layout-page-inline)">
           <BrandLogo priority className="h-9 w-auto" />
           <button
+            type="button"
             onClick={onCloseSidebar}
-            className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:hidden"
+            className="cursor-pointer rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:hidden"
             aria-label="Close sidebar"
           >
             <X className="size-5" />

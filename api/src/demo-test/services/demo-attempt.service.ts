@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -11,14 +12,23 @@ import {
   QUESTION_SNAPSHOT_VERSION,
   buildImmutableQuestionSnapshot,
 } from '../../common/utils/question-snapshot.util.js';
+import { createOptionMappings } from '../../examination-engine/examination-randomization.helper.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DemoTestConfigurationService } from '../demo-test-configuration.service.js';
+import {
+  evaluateQuestionEligibility,
+  isOptionOrderDependent,
+} from '../demo-test-eligibility.helper.js';
 import { selectDemoQuestions } from '../demo-test-selection.engine.js';
 import type {
   SaveDemoAnswerInput,
   StartDemoAttemptInput,
 } from '../demo-test.service.js';
 import type { LanguageMode, SubjectMode } from '../demo-test.types.js';
+import {
+  buildDemoClientAttemptPayload,
+  type DemoAttemptQuestionRecord,
+} from './demo-evaluation.calculator.js';
 import { DemoEvaluationService } from './demo-evaluation.service.js';
 import { DemoExposureService } from './demo-exposure.service.js';
 
@@ -106,45 +116,56 @@ export class DemoAttemptService {
       );
     }
 
-    const candidates = await this.configuration.fetchPoolCandidates(
-      config.poolMode,
-    );
+    const useTwoPhaseFetch =
+      typeof this.configuration.fetchPoolSelectionCandidates === 'function' &&
+      typeof this.configuration.fetchQuestionsByIds === 'function';
+
+    const [
+      candidates,
+      visitorExposures,
+      globalStatsRows,
+      recentAttemptRows,
+    ] = await Promise.all([
+      useTwoPhaseFetch
+        ? this.configuration.fetchPoolSelectionCandidates(
+            config.poolMode,
+            languageMode,
+          )
+        : this.configuration.fetchPoolCandidates(config.poolMode),
+      isPreview
+        ? Promise.resolve([])
+        : this.prisma.demoVisitorQuestionExposure.findMany({
+            where: { visitorId },
+            select: {
+              questionId: true,
+              contentFingerprint: true,
+              equivalentFingerprint: true,
+              lastExposedAt: true,
+            },
+          }),
+      this.prisma.demoQuestionGlobalStat.findMany({
+        select: {
+          questionId: true,
+          exposureCount: true,
+          lastExposedAt: true,
+        },
+      }),
+      this.prisma.demoAttempt.findMany({
+        where: { isPreview: false },
+        orderBy: { createdAt: 'desc' },
+        take: config.selectionRules.recentPaperWindow,
+        select: {
+          paperFingerprint: true,
+          questions: { select: { questionId: true } },
+        },
+      }),
+    ]);
+
     if (!candidates.length) {
       throw new ServiceUnavailableException(
         'No eligible questions are currently configured in the Demo Question Pool.',
       );
     }
-
-    const [visitorExposures, globalStatsRows, recentAttemptRows] =
-      await Promise.all([
-        isPreview
-          ? Promise.resolve([])
-          : this.prisma.demoVisitorQuestionExposure.findMany({
-              where: { visitorId },
-              select: {
-                questionId: true,
-                contentFingerprint: true,
-                equivalentFingerprint: true,
-                lastExposedAt: true,
-              },
-            }),
-        this.prisma.demoQuestionGlobalStat.findMany({
-          select: {
-            questionId: true,
-            exposureCount: true,
-            lastExposedAt: true,
-          },
-        }),
-        this.prisma.demoAttempt.findMany({
-          where: { isPreview: false },
-          orderBy: { createdAt: 'desc' },
-          take: config.selectionRules.recentPaperWindow,
-          select: {
-            paperFingerprint: true,
-            questions: { select: { questionId: true } },
-          },
-        }),
-      ]);
 
     const globalStats = new Map(
       globalStatsRows.map((row) => [row.questionId, row]),
@@ -189,6 +210,56 @@ export class DemoAttemptService {
       throw new ServiceUnavailableException(msg);
     }
 
+    if (useTwoPhaseFetch) {
+      const selectedIds = selection.questions.map((item) => item.question.id);
+      const fullQuestions =
+        await this.configuration.fetchQuestionsByIds(selectedIds);
+      const fullById = new Map(fullQuestions.map((q) => [q.id, q]));
+
+      // Revalidate full records against strict eligibility rules (e.g., whitespace-only text/options)
+      const allEligible = selection.questions.every((item) => {
+        const fullQ = fullById.get(item.question.id);
+        return (
+          fullQ !== undefined &&
+          evaluateQuestionEligibility(fullQ, languageMode).eligible
+        );
+      });
+
+      if (!allEligible) {
+        const fullPoolCandidates =
+          await this.configuration.fetchPoolCandidates(config.poolMode);
+        selection = selectDemoQuestions({
+          candidates: fullPoolCandidates,
+          subjectMode,
+          languageMode,
+          questionCount: blueprint.count,
+          blueprint,
+          rules: config.selectionRules,
+          visitorExposures,
+          globalStats,
+          recentPapers,
+        });
+      } else {
+        selection = {
+          ...selection,
+          questions: selection.questions.map((item) => {
+            const fullQ = fullById.get(item.question.id) ?? item.question;
+            const shouldShuffleOpts =
+              fullQ.type !== 'NUMERICAL' &&
+              config.selectionRules.shuffleOptions &&
+              !isOptionOrderDependent(fullQ.options);
+            return {
+              question: fullQ,
+              optionMappings: createOptionMappings(
+                fullQ.options,
+                shouldShuffleOpts,
+              ),
+            };
+          }),
+        };
+      }
+    }
+
     const startedAt = new Date();
     const expiresAt = new Date(
       startedAt.getTime() + blueprint.durationMinutes * 60_000,
@@ -197,6 +268,26 @@ export class DemoAttemptService {
       (sum, item) => sum + (item.question.correctMarks ?? 4),
       0,
     );
+
+    const questionRows = selection.questions.map((item, idx) => ({
+      id: randomUUID(),
+      attemptId: '',
+      questionId: item.question.id,
+      position: idx + 1,
+      optionOrderJson: item.optionMappings as never,
+      questionSnapshot: buildImmutableQuestionSnapshot(
+        item.question,
+        {
+          correctMarks: item.question.correctMarks ?? 4,
+          negativeMarks: item.question.negativeMarks ?? 1,
+        },
+        startedAt,
+      ) as never,
+      snapshotVersion: QUESTION_SNAPSHOT_VERSION,
+      isVisited: idx === 0,
+      correctMarks: item.question.correctMarks ?? 4,
+      negativeMarks: item.question.negativeMarks ?? 1,
+    }));
 
     const createdAttempt = await this.prisma.$transaction(async (tx) => {
       const attempt = await tx.demoAttempt.create({
@@ -222,27 +313,17 @@ export class DemoAttemptService {
           startedAt,
           expiresAt,
           idempotencyKey: input.idempotencyKey?.trim() || null,
-          questions: {
-            create: selection.questions.map((item, idx) => ({
-              questionId: item.question.id,
-              position: idx + 1,
-              optionOrderJson: item.optionMappings as never,
-              questionSnapshot: buildImmutableQuestionSnapshot(
-                item.question,
-                {
-                  correctMarks: item.question.correctMarks ?? 4,
-                  negativeMarks: item.question.negativeMarks ?? 1,
-                },
-                startedAt,
-              ) as never,
-              snapshotVersion: QUESTION_SNAPSHOT_VERSION,
-              isVisited: idx === 0,
-              correctMarks: item.question.correctMarks ?? 4,
-              negativeMarks: item.question.negativeMarks ?? 1,
-            })),
-          },
         },
       });
+
+      if (questionRows.length > 0) {
+        await tx.demoAttemptQuestion.createMany({
+          data: questionRows.map((row) => ({
+            ...row,
+            attemptId: attempt.id,
+          })),
+        });
+      }
 
       if (!isPreview) {
         await tx.demoVisitor.update({
@@ -263,31 +344,53 @@ export class DemoAttemptService {
           globalStats,
           selectedQuestions: selection.questions,
         });
-
-        await tx.demoAnalyticsEvent.create({
-          data: {
-            visitorId,
-            attemptId: attempt.id,
-            eventType: selection.controlledReuseUsed
-              ? 'CONTROLLED_REUSE'
-              : 'ATTEMPT_STARTED',
-            subjectMode,
-            languageMode,
-            metadata: {
-              questionCount: selection.questions.length,
-              durationMinutes: blueprint.durationMinutes,
-            } as never,
-          },
-        });
       }
 
       return attempt;
-    });
+    }, { timeout: 20_000, maxWait: 10_000 });
 
-    return this.evaluation.getAttemptForClient(
-      createdAttempt.id,
-      visitorId,
-      isPreview,
+    if (!isPreview) {
+      await this.prisma.demoAnalyticsEvent.create({
+        data: {
+          visitorId,
+          attemptId: createdAttempt.id,
+          eventType: selection.controlledReuseUsed
+            ? 'CONTROLLED_REUSE'
+            : 'ATTEMPT_STARTED',
+          subjectMode,
+          languageMode,
+          metadata: {
+            questionCount: selection.questions.length,
+            durationMinutes: blueprint.durationMinutes,
+          } as never,
+        },
+      });
+    }
+
+    const candidateById = new Map(
+      selection.questions.map((item) => [item.question.id, item.question]),
+    );
+    return buildDemoClientAttemptPayload(
+      {
+        ...createdAttempt,
+        questions: questionRows.map((row) => ({
+          id: row.id,
+          selectedOptionId: null,
+          numericalAnswer: null,
+          isMarkedForReview: false,
+          isVisited: row.isVisited,
+          timeSpentSeconds: 0,
+          correctMarks: row.correctMarks,
+          negativeMarks: row.negativeMarks,
+          isCorrect: null,
+          marksAwarded: 0,
+          optionOrderJson: row.optionOrderJson,
+          questionSnapshot: row.questionSnapshot,
+          snapshotVersion: row.snapshotVersion,
+          question: candidateById.get(row.questionId)!,
+        })) as unknown as DemoAttemptQuestionRecord[],
+      },
+      false,
     );
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -39,9 +40,15 @@ interface SubmitConfirmDialogProps {
   answeredCount: number;
   unattemptedCount: number;
   markedCount: number;
-  secondsRemaining: number;
+  expiresAt: string;
+  initialSecondsRemaining: number;
   isSubmitting: boolean;
   onConfirmSubmit: () => void;
+}
+
+function getWallSecondsLeft(expiresAt: string, fallback: number): number {
+  const diff = Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000);
+  return Number.isFinite(diff) ? Math.max(0, diff) : fallback;
 }
 
 export function SubmitConfirmDialog({
@@ -50,10 +57,23 @@ export function SubmitConfirmDialog({
   answeredCount,
   unattemptedCount,
   markedCount,
-  secondsRemaining,
+  expiresAt,
+  initialSecondsRemaining,
   isSubmitting,
   onConfirmSubmit,
 }: SubmitConfirmDialogProps) {
+  const [secondsRemaining, setSecondsRemaining] = useState(() =>
+    getWallSecondsLeft(expiresAt, initialSecondsRemaining),
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const sync = () =>
+      setSecondsRemaining(getWallSecondsLeft(expiresAt, initialSecondsRemaining));
+    sync();
+    const id = setInterval(sync, 1000);
+    return () => clearInterval(id);
+  }, [open, expiresAt, initialSecondsRemaining]);
   return (
     <Dialog open={open} onOpenChange={(val) => !isSubmitting && onOpenChange(val)}>
       <DialogContent className="max-w-md p-6 sm:p-7">

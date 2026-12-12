@@ -2,8 +2,6 @@
 
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   History,
   LoaderCircle,
@@ -12,7 +10,8 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { TablePagination } from "@/components/shared/data-display/table-pagination";
+import { EmptyState } from "@/components/shared/feedback/empty-state";
 import {
   FOLLOW_UP_BADGES,
   FOLLOW_UP_LABELS,
@@ -55,18 +54,19 @@ export function DemoLeadsTable({
           <span>Loading demo leads...</span>
         </div>
       ) : leads.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-14 text-center">
-          <Users className="size-8 text-slate-300" />
-          <p className="text-sm font-semibold text-slate-700">
-            No demo leads found
-          </p>
-          <p className="text-xs text-slate-500">
-            Prospective student leads will appear here after mobile OTP
-            verification.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Users className="size-8 text-slate-400" aria-hidden="true" />}
+          text="No demo leads found"
+          description="Prospective student leads will appear here after mobile OTP verification."
+          className="py-14 text-center text-sm font-semibold text-slate-700"
+        />
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          role="region"
+          aria-label="Demo leads table"
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+        >
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold text-slate-600">
               <tr>
@@ -141,6 +141,7 @@ export function DemoLeadsTable({
                         <button
                           type="button"
                           onClick={() => onCopy(lead)}
+                          aria-label={`Copy mobile number ${lead.normalizedPhone}`}
                           title="Copy mobile number"
                           className="grid size-7 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
                         >
@@ -154,6 +155,7 @@ export function DemoLeadsTable({
                         {canCall ? (
                           <a
                             href={`tel:${lead.normalizedPhone}`}
+                            aria-label={`Call ${lead.normalizedPhone}`}
                             title="Call prospective student"
                             className="grid size-7 place-items-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                           >
@@ -175,6 +177,7 @@ export function DemoLeadsTable({
                         <button
                           type="button"
                           onClick={() => onEdit(lead)}
+                          aria-label={`Edit lead ${lead.normalizedPhone}`}
                           title="Edit & update lead"
                           className="grid size-7 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
                         >
@@ -184,6 +187,7 @@ export function DemoLeadsTable({
                         <button
                           type="button"
                           onClick={() => onOpenHistory(lead)}
+                          aria-label={`View attempt history for ${lead.normalizedPhone}`}
                           title="View demo attempt history"
                           className="grid size-7 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
                         >
@@ -193,6 +197,7 @@ export function DemoLeadsTable({
                         <button
                           type="button"
                           onClick={() => onDelete(lead)}
+                          aria-label={`Delete lead ${lead.normalizedPhone}`}
                           title="Delete demo lead"
                           className="grid size-7 place-items-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
                         >
@@ -209,34 +214,14 @@ export function DemoLeadsTable({
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-600">
-          <span>
-            Showing page {page} of {totalPages} ({total} leads)
-          </span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-              className="h-8 gap-1 rounded-lg px-2.5 text-xs"
-            >
-              <ChevronLeft className="size-3.5" />
-              Prev
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-              className="h-8 gap-1 rounded-lg px-2.5 text-xs"
-            >
-              Next
-              <ChevronRight className="size-3.5" />
-            </Button>
-          </div>
+        <div className="border-t border-slate-200 bg-surface-soft px-4 py-3">
+          <TablePagination
+            page={page}
+            pageSize={Math.max(1, Math.ceil(total / Math.max(1, totalPages)))}
+            totalItems={total}
+            onPageChange={onPageChange}
+            unitLabel="leads"
+          />
         </div>
       )}
     </section>

@@ -54,7 +54,7 @@ export function ImportDropzone({
             ? "border-rose-300 bg-rose-50/20 hover:border-rose-400 hover:bg-rose-50/30"
             : importFile
               ? "border-emerald-300 bg-emerald-50/20 hover:border-emerald-400"
-              : "border-slate-300 bg-[#fdfdfc] hover:border-indigo-300 hover:bg-indigo-50/30"
+              : "border-slate-300 bg-surface-soft hover:border-brand-blue/50 hover:bg-blue-50/30"
         }`}
       >
         <span

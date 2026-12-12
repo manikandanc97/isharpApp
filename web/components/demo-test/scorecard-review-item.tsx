@@ -6,8 +6,10 @@ import {
   ChevronUp,
   Clock,
   HelpCircle,
+  Hourglass,
   Sparkles,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
@@ -73,7 +75,7 @@ export function ScorecardReviewItem({
 
           {timeSpent > 0 && !isSkipped && (
             <span
-              className={`hidden rounded px-1.5 py-0.5 text-3xs font-extrabold uppercase sm:inline-block ${
+              className={`hidden items-center gap-1 rounded px-1.5 py-0.5 text-3xs font-extrabold uppercase sm:inline-flex ${
                 timeSpent <= 40
                   ? "bg-emerald-100 text-emerald-800"
                   : timeSpent <= 80
@@ -81,11 +83,22 @@ export function ScorecardReviewItem({
                     : "bg-amber-100 text-amber-800"
               }`}
             >
-              {timeSpent <= 40
-                ? "⚡ Fast Pace"
-                : timeSpent <= 80
-                  ? "⏱️ Ideal Pace"
-                  : "⏳ High Time"}
+              {timeSpent <= 40 ? (
+                <>
+                  <Zap className="size-3" aria-hidden="true" />
+                  <span>Fast Pace</span>
+                </>
+              ) : timeSpent <= 80 ? (
+                <>
+                  <Clock className="size-3" aria-hidden="true" />
+                  <span>Ideal Pace</span>
+                </>
+              ) : (
+                <>
+                  <Hourglass className="size-3" aria-hidden="true" />
+                  <span>High Time</span>
+                </>
+              )}
             </span>
           )}
 

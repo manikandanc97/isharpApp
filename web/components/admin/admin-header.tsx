@@ -54,6 +54,7 @@ export function AdminHeader({
     <header className="sticky top-0 z-20 flex h-(--layout-app-header-height) items-center justify-between border-b border-slate-200/80 bg-white/95 px-(--layout-page-inline) backdrop-blur-sm">
       <div className="flex items-center gap-3">
         <button
+          type="button"
           onClick={onOpenSidebar}
           className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
           aria-label="Open navigation sidebar"

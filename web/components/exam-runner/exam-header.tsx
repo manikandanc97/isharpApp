@@ -7,6 +7,7 @@ import {
   Flame,
   LayoutGrid,
   Loader2,
+  LogOut,
   Maximize2,
   Minimize2,
   Send,
@@ -16,14 +17,50 @@ import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { LanguageMode } from "./exam.types";
-import { formatExamTimer } from "./use-exam-timer";
+import { formatExamTimer, useExamTimer } from "./use-exam-timer";
 import type { SaveStatus } from "./use-exam-autosave";
+
+function ExamTimerPill({
+  expiresAt,
+  initialSecondsRemaining,
+  onAutoSubmit,
+}: {
+  expiresAt: string;
+  initialSecondsRemaining: number;
+  onAutoSubmit: () => void;
+}) {
+  const { secondsRemaining, isLowTime } = useExamTimer({
+    expiresAt,
+    initialSecondsRemaining,
+    onAutoSubmit,
+  });
+
+  return (
+    <div
+      role="timer"
+      aria-label="Time remaining"
+      className={`flex items-center gap-1.5 rounded-xl border px-3 py-1 font-mono text-xs sm:text-sm font-bold transition-all ${
+        isLowTime
+          ? "border-rose-300 bg-rose-50 text-rose-700 animate-pulse"
+          : "border-slate-200 bg-slate-50 text-slate-800"
+      }`}
+    >
+      {isLowTime ? (
+        <Flame className="size-3.5 text-rose-600" />
+      ) : (
+        <Clock className="size-3.5 text-brand-blue" />
+      )}
+      <span>{formatExamTimer(secondsRemaining)}</span>
+    </div>
+  );
+}
 
 interface ExamHeaderProps {
   code: string;
   title: string;
-  secondsRemaining: number;
-  isLowTime: boolean;
+  expiresAt: string;
+  initialSecondsRemaining: number;
+  onAutoSubmit: () => void;
   saveStatus: SaveStatus;
   langMode: LanguageMode;
   onLangChange: (lang: LanguageMode) => void;
@@ -39,8 +76,9 @@ interface ExamHeaderProps {
 export function ExamHeader({
   code,
   title,
-  secondsRemaining,
-  isLowTime,
+  expiresAt,
+  initialSecondsRemaining,
+  onAutoSubmit,
   saveStatus,
   langMode,
   onLangChange,
@@ -48,6 +86,7 @@ export function ExamHeader({
   onToggleFullscreen,
   onOpenMobilePalette,
   onOpenSubmitDialog,
+  onOpenExitDialog,
 }: ExamHeaderProps) {
   return (
     <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 py-2 sm:px-6 sm:py-2.5 shadow-2xs z-20">
@@ -112,41 +151,38 @@ export function ExamHeader({
         </div>
 
         {/* Live Timer Clock */}
-        <div
-          className={`flex items-center gap-1.5 rounded-xl border px-3 py-1 font-mono text-xs sm:text-sm font-bold transition-all ${
-            isLowTime
-              ? "border-rose-300 bg-rose-50 text-rose-700 animate-pulse"
-              : "border-slate-200 bg-slate-50 text-slate-800"
-          }`}
-        >
-          {isLowTime ? (
-            <Flame className="size-3.5 text-rose-600" />
-          ) : (
-            <Clock className="size-3.5 text-brand-blue" />
-          )}
-          <span>{formatExamTimer(secondsRemaining)}</span>
-        </div>
+        <ExamTimerPill
+          expiresAt={expiresAt}
+          initialSecondsRemaining={initialSecondsRemaining}
+          onAutoSubmit={onAutoSubmit}
+        />
 
         {/* Language Switcher */}
-        <div className="flex items-center rounded-full bg-slate-100 p-0.5 text-2xs font-semibold">
+        <div
+          role="group"
+          aria-label="Question language"
+          className="flex items-center rounded-full bg-slate-100 p-0.5 text-2xs font-semibold"
+        >
           <button
             type="button"
+            aria-pressed={langMode === "ta"}
             onClick={() => onLangChange("ta")}
             className={`rounded-full px-2 py-0.5 transition ${
               langMode === "ta"
                 ? "bg-brand-red text-white shadow-2xs font-bold"
-                : "text-slate-500 hover:text-slate-900"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             தமிழ்
           </button>
           <button
             type="button"
+            aria-pressed={langMode === "en"}
             onClick={() => onLangChange("en")}
             className={`rounded-full px-2 py-0.5 transition ${
               langMode === "en"
                 ? "bg-white text-slate-900 shadow-2xs font-bold"
-                : "text-slate-500 hover:text-slate-900"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             EN
@@ -157,6 +193,7 @@ export function ExamHeader({
         <button
           type="button"
           onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
           className="hidden sm:grid size-8 place-items-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
           title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
         >
@@ -171,11 +208,26 @@ export function ExamHeader({
         <button
           type="button"
           onClick={onOpenMobilePalette}
+          aria-label="Open question palette"
           className="grid size-8 place-items-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 md:hidden"
           title="Question Palette"
         >
           <LayoutGrid className="size-4" />
         </button>
+
+        {/* Exit Examination Button */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onOpenExitDialog}
+          aria-label="Exit exam"
+          title="Exit exam"
+          className="rounded-full border-slate-200 px-2.5 sm:px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+        >
+          <LogOut className="size-3.5 sm:mr-1" aria-hidden="true" />
+          <span className="hidden sm:inline">Exit</span>
+        </Button>
 
         {/* Submit Examination Button */}
         <Button

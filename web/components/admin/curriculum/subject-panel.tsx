@@ -75,7 +75,7 @@ export function SubjectPanel({
       )}
     >
       {/* Panel Header */}
-      <div className="shrink-0 border-b border-slate-200 bg-[#fbfbfa] p-4 sm:px-5">
+      <div className="shrink-0 border-b border-slate-200 bg-surface-soft p-4 sm:px-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="grid size-7 place-items-center rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100">

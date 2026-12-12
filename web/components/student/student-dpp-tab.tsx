@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   readUiPreference,
   writeUiPreference,
@@ -139,8 +139,17 @@ export function StudentDppTab({
   const [expandedSolutions, setExpandedSolutions] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const mutationSeqRef = useRef<Record<string, number>>({});
+  const lastSyncedKeyRef = useRef<string | null>(null);
+
+  const questionIds = useMemo(
+    () => data.recentQuestions.map((q) => q.id),
+    [data.recentQuestions],
+  );
+  const questionIdsKey = useMemo(() => questionIds.join(","), [questionIds]);
+  const syncKey = `${data.student.profileId}:${data.student.studentId}:${questionIdsKey}`;
 
   useEffect(() => {
+    if (lastSyncedKeyRef.current === syncKey) return;
     let active = true;
 
     const applyPayload = (payload: DppStatesPayload) => {
@@ -186,6 +195,7 @@ export function StudentDppTab({
 
           if (allSucceeded && latestPayload) {
             applyPayload(latestPayload);
+            lastSyncedKeyRef.current = syncKey;
             for (const key of legacy.keysToClean) {
               removeLegacyKeyIfPresent(key);
             }
@@ -197,17 +207,42 @@ export function StudentDppTab({
           }
         }
 
-        const questionIds = data.recentQuestions.map((q) => q.id).slice(0, 100);
-        const query =
-          questionIds.length > 0
-            ? `?questionIds=${encodeURIComponent(questionIds.join(","))}`
-            : "";
-        const res = await fetch(`/api/student/dpp/states${query}`, {
-          cache: "no-store",
-        });
-        if (res.ok) {
-          const payload = (await res.json()) as DppStatesPayload;
-          applyPayload(payload);
+        const CHUNK_SIZE = 100;
+        const chunks: string[][] = [];
+        for (let i = 0; i < questionIds.length; i += CHUNK_SIZE) {
+          chunks.push(questionIds.slice(i, i + CHUNK_SIZE));
+        }
+
+        const requests =
+          chunks.length > 0
+            ? chunks.map((chunk) =>
+                fetch(
+                  `/api/student/dpp/states?questionIds=${encodeURIComponent(chunk.join(","))}`,
+                  { cache: "no-store" },
+                ),
+              )
+            : [fetch("/api/student/dpp/states", { cache: "no-store" })];
+
+        const responses = await Promise.all(requests);
+        const payloads: DppStatesPayload[] = [];
+        for (const res of responses) {
+          if (res.ok) {
+            payloads.push((await res.json()) as DppStatesPayload);
+          }
+        }
+
+        if (payloads.length === responses.length) {
+          const mergedPracticed: string[] = [];
+          const mergedBookmarked: string[] = [];
+          for (const p of payloads) {
+            if (p.practicedIds) mergedPracticed.push(...p.practicedIds);
+            if (p.bookmarkedIds) mergedBookmarked.push(...p.bookmarkedIds);
+          }
+          applyPayload({
+            practicedIds: mergedPracticed,
+            bookmarkedIds: mergedBookmarked,
+          });
+          lastSyncedKeyRef.current = syncKey;
         }
       } catch {
         // Non-blocking: UI remains usable and retries on next interaction
@@ -219,7 +254,7 @@ export function StudentDppTab({
     return () => {
       active = false;
     };
-  }, [data.student.profileId, data.student.studentId, data.recentQuestions]);
+  }, [data.student.profileId, data.student.studentId, questionIds, syncKey]);
 
   const practicedCount = data.recentQuestions.filter((q) => practicedMap[q.id]).length;
 

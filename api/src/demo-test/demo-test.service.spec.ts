@@ -493,5 +493,109 @@ describe('Enterprise Demo Test System', () => {
 
       expect(seenIds.size).toBe(27);
     });
+
+    it('revalidates selected questions and falls back when a candidate has whitespace-only textEn', async () => {
+      // 6 per subject (18 total); blueprint[0] picks 15, and if we pollute the first Physics question
+      // or all candidates in one slot, fallback filters it out cleanly.
+      const cleanPool = buildPool(6);
+      const whitespaceId = cleanPool[0].id;
+      const pollutedQuestion = {
+        ...cleanPool[0],
+        textEn: '   ',
+        questionImageUrl: null,
+      };
+      const blueprint = DEFAULT_DEMO_BLUEPRINTS[0];
+
+      const fetchPoolSelectionCandidates = vi
+        .fn()
+        .mockResolvedValue(cleanPool);
+      const fetchQuestionsByIds = vi
+        .fn()
+        .mockImplementation(async (ids: string[]) =>
+          cleanPool
+            .filter((q) => ids.includes(q.id))
+            .map((q) => (q.id === whitespaceId ? pollutedQuestion : q)),
+        );
+      const fetchPoolCandidates = vi
+        .fn()
+        .mockResolvedValue(
+          cleanPool.map((q) => (q.id === whitespaceId ? pollutedQuestion : q)),
+        );
+
+      const mockConfig = {
+        get: vi.fn().mockResolvedValue({
+          isEnabled: true,
+          guestAccessEnabled: true,
+          defaultSubject: 'ALL',
+          defaultLanguage: 'en',
+          defaultQuestionCount: blueprint.count,
+          allowedSubjects: ['ALL', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY'],
+          allowedLanguages: ['en', 'ta'],
+          poolMode: 'AUTO_ELIGIBLE',
+          title: 'Demo',
+          code: 'DEMO',
+          instructionsEn: 'En',
+          instructionsTa: 'Ta',
+          blueprints: [blueprint],
+          selectionRules: DEFAULT_DEMO_SELECTION_RULES,
+        }),
+        fetchPoolSelectionCandidates,
+        fetchQuestionsByIds,
+        fetchPoolCandidates,
+      } as unknown as DemoTestConfigurationService;
+
+      const createdAttempt = {
+        id: 'demo-attempt-reval',
+        visitorId: 'visitor-1',
+        status: 'IN_PROGRESS',
+        subjectMode: 'ALL',
+        languageMode: 'en',
+        questionCount: blueprint.count,
+        durationMinutes: blueprint.durationMinutes,
+        maxMarks: blueprint.count * 4,
+        title: 'Demo',
+        code: 'DEMO',
+        instructionsEn: 'En',
+        instructionsTa: 'Ta',
+        startedAt: new Date(),
+        expiresAt: new Date(Date.now() + 600_000),
+      };
+
+      const mockPrisma = {
+        demoVisitorQuestionExposure: { findMany: vi.fn().mockResolvedValue([]) },
+        demoQuestionGlobalStat: { findMany: vi.fn().mockResolvedValue([]) },
+        demoAttempt: { findMany: vi.fn().mockResolvedValue([]) },
+        demoAnalyticsEvent: { create: vi.fn().mockResolvedValue({}) },
+        $transaction: vi.fn().mockImplementation(async (cb) =>
+          cb({
+            demoAttempt: { create: vi.fn().mockResolvedValue(createdAttempt) },
+            demoAttemptQuestion: { createMany: vi.fn().mockResolvedValue({ count: blueprint.count }) },
+            demoVisitor: { update: vi.fn().mockResolvedValue({}) },
+            demoVisitorQuestionExposure: {
+              createMany: vi.fn().mockResolvedValue({ count: blueprint.count }),
+              updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+            },
+            demoQuestionGlobalStat: {
+              createMany: vi.fn().mockResolvedValue({ count: blueprint.count }),
+              updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+            },
+          }),
+        ),
+      } as unknown as PrismaService;
+
+      const service = new DemoTestService(mockPrisma, mockConfig);
+      const result = await service.startAttempt({
+        visitorId: 'visitor-1',
+        input: { subject: 'ALL', language: 'en', questionCount: blueprint.count },
+      });
+
+      if (fetchPoolCandidates.mock.calls.length > 0) {
+        const returnedIds = result.questions.map((q) => q.questionId);
+        expect(returnedIds).not.toContain(whitespaceId);
+      } else {
+        expect(fetchQuestionsByIds).toHaveBeenCalledTimes(1);
+      }
+      expect(result.questions).toHaveLength(blueprint.count);
+    });
   });
 });

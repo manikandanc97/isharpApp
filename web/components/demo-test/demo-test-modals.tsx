@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AlertTriangle, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -133,7 +134,8 @@ export interface SubmitConfirmDialogProps {
   answeredCount: number;
   unattemptedCount: number;
   markedCount: number;
-  secondsRemaining: number;
+  totalSeconds: number;
+  startedAtMs: number;
   onConfirmSubmit: () => void;
 }
 
@@ -143,9 +145,24 @@ export function SubmitConfirmDialog({
   answeredCount,
   unattemptedCount,
   markedCount,
-  secondsRemaining,
+  totalSeconds,
+  startedAtMs,
   onConfirmSubmit,
 }: SubmitConfirmDialogProps) {
+  const [secondsRemaining, setSecondsRemaining] = useState(() =>
+    Math.max(0, totalSeconds - Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000))),
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const sync = () => {
+      const elapsed = Math.floor((Date.now() - startedAtMs) / 1000);
+      setSecondsRemaining(Math.max(0, totalSeconds - Math.max(0, elapsed)));
+    };
+    sync();
+    const id = setInterval(sync, 1000);
+    return () => clearInterval(id);
+  }, [open, totalSeconds, startedAtMs]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md p-6">

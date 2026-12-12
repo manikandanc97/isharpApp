@@ -1,29 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { UserAnswerRecord } from "./demo-test.types";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
 interface UseDemoTestTimerOptions {
   totalSeconds: number;
-  currentQuestionId: string;
-  setAnswers: Dispatch<SetStateAction<Record<string, UserAnswerRecord>>>;
+  startedAtMs: number;
+  isSubmittedRef: MutableRefObject<boolean>;
   onAutoSubmit: () => void;
 }
 
 export function useDemoTestTimer({
   totalSeconds,
-  currentQuestionId,
-  setAnswers,
+  startedAtMs,
+  isSubmittedRef,
   onAutoSubmit,
 }: UseDemoTestTimerOptions) {
-  const [secondsRemaining, setSecondsRemaining] = useState(totalSeconds);
-  const currentQuestionIdRef = useRef(currentQuestionId);
+  const [secondsRemaining, setSecondsRemaining] = useState(() => {
+    const elapsed = Math.floor((Date.now() - startedAtMs) / 1000);
+    return Math.max(0, totalSeconds - Math.max(0, elapsed));
+  });
   const onAutoSubmitRef = useRef(onAutoSubmit);
-  const isSubmittedRef = useRef(false);
-
-  useEffect(() => {
-    currentQuestionIdRef.current = currentQuestionId;
-  }, [currentQuestionId]);
 
   useEffect(() => {
     onAutoSubmitRef.current = onAutoSubmit;
@@ -31,50 +27,25 @@ export function useDemoTestTimer({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
+      const elapsed = Math.floor((Date.now() - startedAtMs) / 1000);
+      const next = Math.max(0, totalSeconds - Math.max(0, elapsed));
+      setSecondsRemaining(next);
+      if (next <= 0) {
+        clearInterval(timer);
+        if (!isSubmittedRef.current) {
+          isSubmittedRef.current = true;
+          onAutoSubmitRef.current();
         }
-        return prev - 1;
-      });
-
-      // Track active dwell time on current question
-      const activeQId = currentQuestionIdRef.current;
-      setAnswers((prev) => {
-        const existing = prev[activeQId];
-        if (!existing) return prev;
-        return {
-          ...prev,
-          [activeQId]: {
-            ...existing,
-            timeSpentSeconds: (existing.timeSpentSeconds || 0) + 1,
-          },
-        };
-      });
+      }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [setAnswers]);
-
-  // Safe auto-submit when timer expires
-  useEffect(() => {
-    if (secondsRemaining <= 0 && !isSubmittedRef.current) {
-      isSubmittedRef.current = true;
-      onAutoSubmitRef.current();
-    }
-  }, [secondsRemaining]);
-
-  const markSubmitted = () => {
-    isSubmittedRef.current = true;
-  };
+  }, [totalSeconds, startedAtMs, isSubmittedRef]);
 
   const isLowTime = secondsRemaining <= 120; // 2 minutes
 
   return {
     secondsRemaining,
     isLowTime,
-    isSubmittedRef,
-    markSubmitted,
   };
 }

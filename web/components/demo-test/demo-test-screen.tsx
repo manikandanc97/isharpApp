@@ -1,18 +1,35 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/brand-logo";
-import { DemoOtpGate } from "./demo-otp-gate";
-import { DemoTestLobby } from "./demo-test-lobby";
-import { DemoTestRunner } from "./demo-test-runner";
-import { DemoTestScorecard } from "./demo-test-scorecard";
 import { DemoTestScreenSkeleton } from "@/components/skeletons/demo-test-skeleton";
 import type { LanguageMode, SubjectMode } from "./demo-test.types";
 import { useDemoTestWorkflow } from "./use-demo-test-workflow";
+
+const DemoOtpGate = dynamic(
+  () => import("./demo-otp-gate").then((m) => m.DemoOtpGate),
+  { ssr: false },
+);
+
+const DemoTestLobby = dynamic(
+  () => import("./demo-test-lobby").then((m) => m.DemoTestLobby),
+  { ssr: false },
+);
+
+const DemoTestRunner = dynamic(
+  () => import("./demo-test-runner").then((m) => m.DemoTestRunner),
+  { ssr: false },
+);
+
+const DemoTestScorecard = dynamic(
+  () => import("./demo-test-scorecard").then((m) => m.DemoTestScorecard),
+  { ssr: false },
+);
 
 interface DemoTestScreenProps {
   initialSubject?: SubjectMode;

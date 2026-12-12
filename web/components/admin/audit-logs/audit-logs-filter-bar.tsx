@@ -48,7 +48,7 @@ export function AuditLogsFilterBar({
   onClearFilters,
 }: AuditLogsFilterBarProps) {
   return (
-    <div className="border-b border-slate-200 bg-[#fbfbfa] px-5 py-4 sm:px-6">
+    <div className="border-b border-slate-200 bg-surface-soft px-5 py-4 sm:px-6">
       <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput
           value={searchInput}

@@ -57,7 +57,7 @@ export function Verification({
                   {status === "ALL" ? "All claims" : titleCase(status)}
                 </span>
                 <span
-                  className={`ml-1.5 rounded-full px-1.5 py-0.2 text-xs ${isSelected ? "bg-white/20" : "bg-slate-100"}`}
+                  className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs ${isSelected ? "bg-white/20" : "bg-slate-100"}`}
                 >
                   {count}
                 </span>

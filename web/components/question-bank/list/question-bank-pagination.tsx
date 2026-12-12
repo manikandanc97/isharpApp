@@ -54,6 +54,7 @@ export function QuestionBankPagination({
           type="button"
           onClick={() => onPageChange(1)}
           disabled={currentPage <= 1}
+          aria-label="First page"
           className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30"
           title="First Page"
         >
@@ -64,6 +65,7 @@ export function QuestionBankPagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
+          aria-label="Previous page"
           className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30"
           title="Previous Page"
         >
@@ -84,6 +86,8 @@ export function QuestionBankPagination({
                 key={p}
                 type="button"
                 onClick={() => onPageChange(p)}
+                aria-label={`Page ${p}`}
+                aria-current={p === currentPage ? "page" : undefined}
                 className={`size-8 rounded-lg text-xs font-semibold transition ${
                   p === currentPage
                     ? "bg-brand-blue text-white shadow-xs"
@@ -100,6 +104,7 @@ export function QuestionBankPagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
+          aria-label="Next page"
           className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30"
           title="Next Page"
         >
@@ -110,6 +115,7 @@ export function QuestionBankPagination({
           type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage >= totalPages}
+          aria-label="Last page"
           className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30"
           title="Last Page"
         >

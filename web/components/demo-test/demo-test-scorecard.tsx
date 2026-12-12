@@ -1,5 +1,3 @@
-"use client";
-
 import type { DemoQuestion, ScorecardReport, UserAnswerRecord } from "./demo-test.types";
 import { ScorecardCtaCard } from "./scorecard-cta-card";
 import { ScorecardQuestionReview } from "./scorecard-question-review";

@@ -122,40 +122,44 @@ export function QuestionBankManager() {
         onExportExcel={handleExportExcel}
       />
 
-      <QuestionImportDialog
-        open={importOpen}
-        onClose={() => {
-          setImportOpen(false);
-          setImportError(null);
-        }}
-        importFile={importFile}
-        selectImportFile={selectImportFile}
-        importReport={importReport}
-        importBusy={importBusy}
-        retryExportBusy={retryExportBusy}
-        retryMode={retryMode}
-        importError={importError}
-        setImportError={setImportError}
-        importProgress={importProgress}
-        selectFailedRowsFile={selectFailedRowsFile}
-        onDownloadFailedRows={downloadFailedRows}
-        onCompletePartial={completePartialImport}
-        onImport={importExcel}
-      />
+      {importOpen && (
+        <QuestionImportDialog
+          open={importOpen}
+          onClose={() => {
+            setImportOpen(false);
+            setImportError(null);
+          }}
+          importFile={importFile}
+          selectImportFile={selectImportFile}
+          importReport={importReport}
+          importBusy={importBusy}
+          retryExportBusy={retryExportBusy}
+          retryMode={retryMode}
+          importError={importError}
+          setImportError={setImportError}
+          importProgress={importProgress}
+          selectFailedRowsFile={selectFailedRowsFile}
+          onDownloadFailedRows={downloadFailedRows}
+          onCompletePartial={completePartialImport}
+          onImport={importExcel}
+        />
+      )}
 
-      <QuestionEditorDialog
-        open={editorOpen}
-        onClose={() => setEditorOpen(false)}
-        editingId={editingId}
-        subjectFilter={subjectFilter}
-        draft={draft}
-        setDraft={setDraft}
-        patchOption={patchOption}
-        chooseCorrect={chooseCorrect}
-        uploadImage={uploadImage}
-        onSave={save}
-        busy={busy}
-      />
+      {editorOpen && (
+        <QuestionEditorDialog
+          open={editorOpen}
+          onClose={() => setEditorOpen(false)}
+          editingId={editingId}
+          subjectFilter={subjectFilter}
+          draft={draft}
+          setDraft={setDraft}
+          patchOption={patchOption}
+          chooseCorrect={chooseCorrect}
+          uploadImage={uploadImage}
+          onSave={save}
+          busy={busy}
+        />
+      )}
 
       {(error || notice) && (
         <div
@@ -167,6 +171,8 @@ export function QuestionBankManager() {
         >
           <span>{error || notice}</span>
           <button
+            type="button"
+            aria-label="Dismiss message"
             onClick={() => {
               setError("");
               setNotice("");
@@ -177,7 +183,7 @@ export function QuestionBankManager() {
         </div>
       )}
 
-      <div className="bg-[#fdfdfc] p-5 sm:p-7">
+      <div className="bg-surface-soft p-5 sm:p-7">
         <Stack>
           <QuestionBankTabsAndSubjects
             subjectFilter={subjectFilter}

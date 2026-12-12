@@ -172,34 +172,37 @@ export class DemoOtpService {
 
     const otp = this.generateOtpValue(provider);
     const expiresAt = new Date(now.getTime() + config.expirySeconds * 1000);
-    const createdChallenge = await this.prisma.$transaction(async (tx) => {
-      await tx.demoOtpChallenge.updateMany({
-        where: { normalizedPhone, status: 'PENDING' },
-        data: { status: 'SUPERSEDED' },
-      });
+    const createdChallenge = await this.prisma.$transaction(
+      async (tx) => {
+        await tx.demoOtpChallenge.updateMany({
+          where: { normalizedPhone, status: 'PENDING' },
+          data: { status: 'SUPERSEDED' },
+        });
 
-      const created = await tx.demoOtpChallenge.create({
-        data: {
-          normalizedPhone,
-          otpHash: 'pending',
-          verificationMethod: provider.method,
-          status: 'PENDING',
-          marketingConsent: Boolean(input.marketingConsent),
-          attemptCount: 0,
-          maxAttempts: config.maxAttempts,
-          resendCount: 0,
-          lastSentAt: now,
-          expiresAt,
-          requestIp: ip.slice(0, 64),
-        },
-      });
+        const created = await tx.demoOtpChallenge.create({
+          data: {
+            normalizedPhone,
+            otpHash: 'pending',
+            verificationMethod: provider.method,
+            status: 'PENDING',
+            marketingConsent: Boolean(input.marketingConsent),
+            attemptCount: 0,
+            maxAttempts: config.maxAttempts,
+            resendCount: 0,
+            lastSentAt: now,
+            expiresAt,
+            requestIp: ip.slice(0, 64),
+          },
+        });
 
-      const otpHash = this.hashOtp(created.id, normalizedPhone, otp);
-      return tx.demoOtpChallenge.update({
-        where: { id: created.id },
-        data: { otpHash },
-      });
-    });
+        const otpHash = this.hashOtp(created.id, normalizedPhone, otp);
+        return tx.demoOtpChallenge.update({
+          where: { id: created.id },
+          data: { otpHash },
+        });
+      },
+      { timeout: 15_000, maxWait: 10_000 },
+    );
 
     await provider.sendOtp({
       normalizedPhone,
@@ -457,7 +460,7 @@ export class DemoOtpService {
       });
 
       return { ok: true as const, ...sessionData };
-    });
+    }, { timeout: 15_000, maxWait: 10_000 });
 
     if (!result.ok) {
       throw new BadRequestException(result.errorMessage);

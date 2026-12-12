@@ -123,7 +123,7 @@ export function LearningJourney() {
     <ContentSection
       id="journey"
       aria-labelledby="learning-journey-title"
-      className="relative overflow-hidden border-b border-slate-200/80 bg-[#f8fafc] py-16 sm:py-20 lg:py-24"
+      className="relative overflow-hidden border-b border-slate-200/80 bg-surface-soft py-16 sm:py-20 lg:py-24"
     >
       <PageContainer className="relative">
         <div className="flex flex-col gap-10 lg:gap-14">
@@ -174,7 +174,7 @@ export function LearningJourney() {
                     <div className="flex items-center justify-between">
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider",
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-3xs font-bold uppercase tracking-wider",
                           step.theme.badge,
                         )}
                       >
@@ -208,7 +208,7 @@ export function LearningJourney() {
                         <span className="font-semibold text-slate-800">
                           {step.featureTitle}
                         </span>
-                        <span className="rounded-md border border-slate-200/90 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-700 shadow-2xs">
+                        <span className="rounded-md border border-slate-200/90 bg-white px-2 py-0.5 text-3xs font-bold text-slate-700 shadow-2xs">
                           {step.featureBadge}
                         </span>
                       </div>
@@ -217,7 +217,7 @@ export function LearningJourney() {
                         {step.highlights.map((item) => (
                           <span
                             key={item}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200/60 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200/60 bg-white px-2 py-0.5 text-3xs font-medium text-slate-600"
                           >
                             <CheckCircle2
                               className={cn(

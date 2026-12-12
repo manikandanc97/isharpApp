@@ -248,17 +248,19 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
             );
           }
           setPhase("scorecard");
-          return;
+          return true;
         }
         const errData = await res.json().catch(() => ({}));
         setErrorMsg(
           errData?.message ||
             "Unable to submit demo test. Please try again.",
         );
+        return false;
       } catch {
         setErrorMsg(
           "Network error while submitting demo test. Please try again.",
         );
+        return false;
       }
     },
     [testPackage],

@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, LoaderCircle } from "lucide-react";
+import { ConfirmDialog } from "@/components/shared/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -17,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   formatLeadDateTime,
   type DemoLeadRecord,
@@ -65,16 +68,20 @@ export function EditDemoLeadDialog({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="demo-lead-phone"
+              className="block text-xs font-semibold text-slate-700"
+            >
               Mobile Number
             </label>
-            <input
+            <Input
+              id="demo-lead-phone"
               type="text"
               required
               value={phone}
               onChange={(e) => onPhoneChange(e.target.value)}
               placeholder="+91XXXXXXXXXX"
-              className="mt-1.5 h-9 w-full rounded-xl border border-slate-200 px-3 font-mono text-xs text-slate-900 outline-none focus:border-indigo-500"
+              className="mt-1.5 h-9 rounded-xl border-slate-200 px-3 font-mono text-xs text-slate-900 focus-visible:border-brand-blue"
             />
           </div>
 
@@ -138,16 +145,20 @@ export function EditDemoLeadDialog({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="demo-lead-notes"
+              className="block text-xs font-semibold text-slate-700"
+            >
               Administrator Notes
             </label>
-            <textarea
+            <Textarea
+              id="demo-lead-notes"
               rows={3}
               maxLength={2000}
               placeholder="Add admission follow-up notes..."
               value={notes}
               onChange={(e) => onNotesChange(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 outline-none focus:border-indigo-500"
+              className="mt-1.5 rounded-xl border-slate-200 p-3 text-xs text-slate-800 focus-visible:border-brand-blue"
             />
           </div>
 
@@ -190,43 +201,18 @@ export function DeleteDemoLeadDialog({
   onConfirm,
 }: DeleteLeadDialogProps) {
   return (
-    <Dialog
+    <ConfirmDialog
       open={Boolean(lead)}
-      onOpenChange={(open) => !open && !busy && onClose()}
-    >
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Delete Demo Lead?</DialogTitle>
-          <DialogDescription className="text-xs">
-            This will permanently remove{" "}
-            <span className="font-mono font-semibold text-slate-900">
-              {lead?.normalizedPhone}
-            </span>{" "}
-            from the Demo Leads directory.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-            className="rounded-full text-xs"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={onConfirm}
-            className="gap-1.5 rounded-full bg-rose-600 text-xs font-bold text-white hover:bg-rose-700"
-          >
-            {busy && <LoaderCircle className="size-3.5 animate-spin" />}
-            Delete Lead
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+      onConfirm={onConfirm}
+      isLoading={busy}
+      variant="destructive"
+      title="Delete Demo Lead?"
+      description={`This will permanently remove ${lead?.normalizedPhone ?? "this lead"} from the Demo Leads directory.`}
+      confirmLabel="Delete Lead"
+    />
   );
 }
 

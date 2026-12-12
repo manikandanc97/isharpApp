@@ -1,6 +1,6 @@
 export function LuxuryDashboardSkeleton() {
   return (
-    <div className="min-h-screen bg-[#f8f9fc] text-slate-900 antialiased animate-pulse">
+    <div className="min-h-screen bg-background text-slate-900 antialiased animate-pulse">
       {/* Skeleton Header */}
       <div className="h-16 w-full border-b border-slate-200 bg-white px-4 sm:px-8 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -15,13 +15,12 @@ export function LuxuryDashboardSkeleton() {
 
       {/* Skeleton Content */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        {/* Skeleton Nav Tabs */}
+        {/* Skeleton Nav Tabs (4 tabs matching StudentTabNav) */}
         <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
           <div className="h-9 w-24 rounded-full bg-slate-200" />
           <div className="h-9 w-32 rounded-full bg-slate-100" />
           <div className="h-9 w-28 rounded-full bg-slate-100" />
           <div className="h-9 w-36 rounded-full bg-slate-100" />
-          <div className="h-9 w-28 rounded-full bg-slate-100" />
         </div>
 
         {/* Skeleton Hero Banner */}

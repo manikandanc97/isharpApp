@@ -49,7 +49,7 @@ export function StudentDashboard() {
   const { student } = dashboard.portalData;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f9fc] font-sans text-slate-900 antialiased selection:bg-brand-red selection:text-white">
+    <div className="flex min-h-screen flex-col bg-background font-sans text-slate-900 antialiased selection:bg-brand-red selection:text-white">
       <StudentHeader
         session={dashboard.session}
         isInternal={student.category === "INTERNAL"}

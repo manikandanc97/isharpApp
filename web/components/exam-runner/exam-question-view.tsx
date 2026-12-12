@@ -113,7 +113,11 @@ export function ExamQuestionView({
         )}
 
         {/* 4-Option List */}
-        <div className="mt-4 space-y-2.5">
+        <div
+          role="radiogroup"
+          aria-label={`Answer options for question ${currentQuestion.position}`}
+          className="mt-4 space-y-2.5"
+        >
           {currentQuestion.options.map((opt, optIdx) => {
             const isSelected = currentAnswer.selectedOptionId === opt.id;
             const displayLabel = formatOptionDisplayLabel(opt.label, optIdx);
@@ -121,13 +125,20 @@ export function ExamQuestionView({
             return (
               <label
                 key={opt.id}
-                onClick={() => onSelectOption(opt.id)}
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 sm:p-4 cursor-pointer transition-all ${
+                className={`flex items-start gap-3 rounded-2xl border p-3.5 sm:p-4 cursor-pointer transition-all focus-within:ring-2 focus-within:ring-brand-blue focus-within:ring-offset-1 ${
                   isSelected
                     ? "border-brand-red bg-rose-50/60 ring-2 ring-brand-red/30 shadow-xs"
                     : "border-slate-200/90 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-300"
                 }`}
               >
+                <input
+                  type="radio"
+                  name={`exam-question-${currentQuestion.id}`}
+                  value={opt.id}
+                  checked={isSelected}
+                  onChange={() => onSelectOption(opt.id)}
+                  className="sr-only"
+                />
                 <div className="mt-0.5 flex items-center">
                   <span
                     className={`grid size-6 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold transition ${

@@ -91,6 +91,7 @@ export function FeatureSlideItem({
         <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-black/6">
           <Link
             href={feature.ctaHref}
+            tabIndex={isCurrent ? undefined : -1}
             className={cn(
               "inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:gap-2.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:text-sm",
               feature.accent === "red"

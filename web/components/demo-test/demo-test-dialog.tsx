@@ -1,14 +1,32 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { DemoTestLobby } from "./demo-test-lobby";
-import { DemoTestRunner } from "./demo-test-runner";
-import { DemoTestScorecard } from "./demo-test-scorecard";
 import { DemoTestDialogSkeleton } from "@/components/skeletons/demo-test-skeleton";
 import { useDemoTestWorkflow } from "./use-demo-test-workflow";
+
+const DemoOtpGate = dynamic(
+  () => import("./demo-otp-gate").then((m) => m.DemoOtpGate),
+  { ssr: false },
+);
+
+const DemoTestLobby = dynamic(
+  () => import("./demo-test-lobby").then((m) => m.DemoTestLobby),
+  { ssr: false },
+);
+
+const DemoTestRunner = dynamic(
+  () => import("./demo-test-runner").then((m) => m.DemoTestRunner),
+  { ssr: false },
+);
+
+const DemoTestScorecard = dynamic(
+  () => import("./demo-test-scorecard").then((m) => m.DemoTestScorecard),
+  { ssr: false },
+);
 
 interface DemoTestDialogProps {
   open: boolean;
@@ -36,6 +54,7 @@ export function DemoTestDialog({
     handleSubjectChange,
     handleStartExam,
     handleExamSubmit,
+    handleOtpVerified,
     handleRetake,
     resetWorkflow,
     countOptions,
@@ -71,6 +90,13 @@ export function DemoTestDialog({
         {/* 01. LOADING PHASE */}
         {phase === "loading" && <DemoTestDialogSkeleton />}
 
+        {/* 01b. OTP GATE PHASE */}
+        {phase === "otp" && (
+          <div className="max-h-[92vh] overflow-y-auto p-6 sm:p-8">
+            <DemoOtpGate onVerified={handleOtpVerified} />
+          </div>
+        )}
+
         {/* 02. LOBBY / INSTRUCTIONS PHASE */}
         {phase === "lobby" && (
           <div className="flex flex-col h-full max-h-[92vh] overflow-y-auto">
@@ -99,7 +125,8 @@ export function DemoTestDialog({
               <button
                 type="button"
                 onClick={handleClose}
-                className="grid size-8 place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition"
+                aria-label="Close demo test dialog"
+                className="grid size-8 place-items-center rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition"
                 title="Close"
               >
                 <X className="size-4.5" />
@@ -130,12 +157,14 @@ export function DemoTestDialog({
 
         {/* 03. ACTIVE RUNNER PHASE */}
         {phase === "runner" && testPackage && (
-          <DemoTestRunner
-            testPackage={testPackage}
-            initialLanguage={languageMode}
-            onSubmit={handleExamSubmit}
-            onExit={handleClose}
-          />
+          <div className="h-[88dvh] w-full overflow-hidden">
+            <DemoTestRunner
+              testPackage={testPackage}
+              initialLanguage={languageMode}
+              onSubmit={handleExamSubmit}
+              onExit={handleClose}
+            />
+          </div>
         )}
 
         {/* 04. SCORECARD / DIAGNOSTIC REPORT PHASE */}

@@ -113,24 +113,6 @@ export function useQuestionBank() {
     setNotice,
   });
 
-  // Modal overflow and Escape listener
-  useEffect(() => {
-    if (!editorOpen && !importOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (importOpen && !importBusy) setImportOpen(false);
-        else if (editorOpen) setEditorOpen(false);
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [editorOpen, importBusy, importOpen, setEditorOpen, setImportOpen]);
-
   return {
     questions,
     selected,

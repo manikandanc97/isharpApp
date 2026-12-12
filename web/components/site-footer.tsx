@@ -14,7 +14,7 @@ import { PageContainer, Stack } from "@/components/layout/layout-primitives";
 
 export function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-slate-200/90 bg-[#f4f6fb] text-slate-700">
+    <footer className="relative overflow-hidden border-t border-slate-200/90 bg-surface-subtle text-slate-700">
       {/* Editorial Quote Bar - Authoritative Brand Blue Banner */}
       <div className="border-b border-blue-900/30 bg-gradient-to-r from-[#141b4e] via-brand-blue to-[#141b4e] text-white shadow-xs">
         <PageContainer className="flex flex-col items-center justify-between gap-4 py-3.5 text-center md:flex-row md:text-left">

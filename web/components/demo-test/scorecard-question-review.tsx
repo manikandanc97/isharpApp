@@ -133,7 +133,7 @@ export function ScorecardQuestionReview({
           >
             <span>All Questions</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-2xs font-bold ${
+              className={`rounded-full px-1.5 py-0.5 text-2xs font-bold ${
                 filter === "all"
                   ? "bg-white/20 text-white"
                   : "bg-slate-100 text-slate-700"
@@ -155,7 +155,7 @@ export function ScorecardQuestionReview({
             <CheckCircle2 className="size-3.5" />
             <span>Correct</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-2xs font-bold ${
+              className={`rounded-full px-1.5 py-0.5 text-2xs font-bold ${
                 filter === "correct"
                   ? "bg-white/20 text-white"
                   : "bg-emerald-100 text-emerald-800"
@@ -177,7 +177,7 @@ export function ScorecardQuestionReview({
             <XCircle className="size-3.5" />
             <span>Incorrect</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-2xs font-bold ${
+              className={`rounded-full px-1.5 py-0.5 text-2xs font-bold ${
                 filter === "wrong"
                   ? "bg-white/20 text-white"
                   : "bg-rose-100 text-rose-800"
@@ -199,7 +199,7 @@ export function ScorecardQuestionReview({
             <HelpCircle className="size-3.5" />
             <span>Skipped</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-2xs font-bold ${
+              className={`rounded-full px-1.5 py-0.5 text-2xs font-bold ${
                 filter === "skipped"
                   ? "bg-white/20 text-white"
                   : "bg-slate-100 text-slate-700"

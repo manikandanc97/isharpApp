@@ -1,5 +1,3 @@
-"use client";
-
 import type { DemoLeadStats } from "./demo-leads.types";
 
 export function DemoLeadsStats({ stats }: { stats: DemoLeadStats | null }) {

@@ -1,12 +1,32 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import { StudentAnalyticsTab } from "./student-analytics-tab";
-import { StudentDppTab } from "./student-dpp-tab";
-import { MockInstructionsDialog } from "./student-mock-instructions-dialog";
-import { StudentMocksTab } from "./student-mocks-tab";
 import { StudentOverviewTab } from "./student-overview-tab";
 import type { LanguageMode, StudentPortalData, TabId } from "./student-types";
+
+const StudentDppTab = dynamic(
+  () => import("./student-dpp-tab").then((m) => m.StudentDppTab),
+  { ssr: false },
+);
+
+const StudentMocksTab = dynamic(
+  () => import("./student-mocks-tab").then((m) => m.StudentMocksTab),
+  { ssr: false },
+);
+
+const StudentAnalyticsTab = dynamic(
+  () => import("./student-analytics-tab").then((m) => m.StudentAnalyticsTab),
+  { ssr: false },
+);
+
+const MockInstructionsDialog = dynamic(
+  () =>
+    import("./student-mock-instructions-dialog").then(
+      (m) => m.MockInstructionsDialog,
+    ),
+  { ssr: false },
+);
 
 interface StudentPortalContentProps {
   data: StudentPortalData;
@@ -47,7 +67,11 @@ export function StudentPortalContent({
       )}
 
       {activeTab === "mocks" && (
-        <StudentMocksTab data={data} onTabChange={onTabChange} />
+        <StudentMocksTab
+          data={data}
+          onTabChange={onTabChange}
+          onOpenMockDetails={handleOpenMockDetails}
+        />
       )}
 
       {activeTab === "analytics" && (
@@ -55,11 +79,13 @@ export function StudentPortalContent({
       )}
 
       {/* Global Mock Test Instructions Dialog */}
-      <MockInstructionsDialog
-        mock={selectedMock}
-        open={mockDialogOpen}
-        onOpenChange={setMockDialogOpen}
-      />
+      {mockDialogOpen && (
+        <MockInstructionsDialog
+          mock={selectedMock}
+          open={mockDialogOpen}
+          onOpenChange={setMockDialogOpen}
+        />
+      )}
     </div>
   );
 }

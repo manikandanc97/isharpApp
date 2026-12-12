@@ -17,7 +17,6 @@ export function FeatureShowcase() {
     activeIndex,
     activeFeature,
     shouldPause,
-    progress,
     goTo,
     handleTabKeyDown,
     setIsPointerOver,
@@ -85,7 +84,6 @@ export function FeatureShowcase() {
             <FeatureShowcaseTabs
               activeIndex={activeIndex}
               shouldPause={shouldPause}
-              progress={progress}
               onGoTo={goTo}
               onTabKeyDown={handleTabKeyDown}
             />

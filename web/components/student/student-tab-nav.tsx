@@ -84,7 +84,7 @@ export function StudentTabNav({
               {typeof tab.count === "number" && (
                 <span
                   className={cn(
-                    "ml-0.5 rounded-full px-1.5 py-0.2 text-3xs font-bold transition",
+                    "ml-0.5 rounded-full px-1.5 py-0.5 text-3xs font-bold transition",
                     isActive
                       ? "bg-white/20 text-white"
                       : "bg-slate-100 text-slate-600 group-hover:bg-slate-200",

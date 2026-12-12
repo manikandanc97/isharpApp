@@ -150,10 +150,10 @@ export function AuthLayoutSkeleton({ type = "login" }: { type?: AuthSkeletonType
   return (
     <SkeletonStatus
       label={`Loading ${type} page`}
-      className="flex min-h-svh flex-col bg-slate-50/70 font-sans text-slate-900 lg:h-svh lg:overflow-hidden"
+      className="flex min-h-svh flex-col bg-slate-50/70 font-sans text-slate-900"
     >
       <HeaderSkeleton type={type} />
-      <main className="relative flex min-h-0 flex-1 items-center overflow-y-auto py-(--space-content) lg:overflow-hidden lg:py-0">
+      <main className="relative flex min-h-0 flex-1 items-center py-5 sm:py-6 lg:py-7">
         <div
           className={`layout-container relative grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-layout) lg:grid-cols-12 lg:gap-10 ${
             isRegister ? "" : "xl:gap-14"

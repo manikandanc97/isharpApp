@@ -105,19 +105,30 @@ export function DemoTestQuestionView({
         )}
 
         {/* Options List */}
-        <div className="mt-4 space-y-2.5">
+        <div
+          role="radiogroup"
+          aria-label={`Answer options for question ${currentIndex + 1}`}
+          className="mt-4 space-y-2.5"
+        >
           {currentQuestion.options.map((opt, optIdx) => {
             const isSelected = currentRecord.selectedOptionId === opt.id;
             return (
               <label
                 key={opt.id}
-                onClick={() => onSelectOption(opt.id)}
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 sm:p-4 cursor-pointer transition-all ${
+                className={`flex items-start gap-3 rounded-2xl border p-3.5 sm:p-4 cursor-pointer transition-all focus-within:ring-2 focus-within:ring-brand-blue focus-within:ring-offset-1 ${
                   isSelected
                     ? "border-brand-red bg-rose-50/60 ring-2 ring-brand-red/30 shadow-xs"
                     : "border-slate-200/90 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-300"
                 }`}
               >
+                <input
+                  type="radio"
+                  name={`demo-question-${currentQuestion.id}`}
+                  value={opt.id}
+                  checked={isSelected}
+                  onChange={() => onSelectOption(opt.id)}
+                  className="sr-only"
+                />
                 <div className="mt-0.5 flex items-center">
                   <span
                     className={`grid size-6 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold transition ${
@@ -131,28 +142,25 @@ export function DemoTestQuestionView({
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-1 text-xs sm:text-sm text-slate-800">
-                  {langMode === "en" ? (
-                    <p className={isSelected ? "font-semibold text-slate-950" : "font-normal"}>
-                      {opt.textEn}
-                    </p>
-                  ) : (
-                    <div className="space-y-0.5">
-                      {opt.textTa && (
-                        <p
-                          className={
-                            isSelected
-                              ? "font-bold text-slate-950 font-sans"
-                              : "font-semibold text-slate-900 font-sans"
-                          }
-                        >
-                          {opt.textTa}
-                        </p>
-                      )}
-                      <p className="text-2xs sm:text-xs text-slate-500 font-sans">
-                        {opt.textEn}
-                      </p>
-                    </div>
-                  )}
+                  <BilingualQuestionText
+                    textEn={opt.textEn}
+                    textTa={opt.textTa}
+                    mode={langMode === "en" ? "EN" : "BILINGUAL"}
+                    order="ta-first"
+                    className="space-y-0.5"
+                    taClassName={
+                      isSelected
+                        ? "font-bold text-slate-950 font-sans"
+                        : "font-semibold text-slate-900 font-sans"
+                    }
+                    enClassName={
+                      langMode === "en"
+                        ? isSelected
+                          ? "font-semibold text-slate-950"
+                          : "font-normal text-slate-800"
+                        : "text-2xs sm:text-xs text-slate-600 font-sans"
+                    }
+                  />
                   {opt.imageUrl && (
                     <QuestionDiagram
                       src={opt.imageUrl}

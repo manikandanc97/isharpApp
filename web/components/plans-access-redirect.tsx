@@ -32,17 +32,29 @@ export function PlansAccessRedirect() {
     }
 
     void refreshAccess();
-    const interval = window.setInterval(
-      () => void refreshAccess(),
-      ACCESS_REFRESH_INTERVAL_MS,
-    );
-    const onFocus = () => void refreshAccess();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshAccess();
+      }
+    }, ACCESS_REFRESH_INTERVAL_MS);
+    const onFocus = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAccess();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAccess();
+      }
+    };
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       active = false;
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [router]);
 

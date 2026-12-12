@@ -26,6 +26,14 @@ export interface DemoTestPaletteProps {
   isMobile?: boolean;
 }
 
+export const DEMO_STATUS_LABELS: Record<QuestionStatus, string> = {
+  not_visited: "Not visited",
+  unanswered: "Not answered",
+  answered: "Answered",
+  marked_for_review: "Marked for review",
+  answered_and_marked: "Answered and marked for review",
+};
+
 export function DemoTestPaletteContent({
   questions,
   visibleIndices,
@@ -116,10 +124,11 @@ export function DemoTestPaletteContent({
                 key={q.id}
                 type="button"
                 onClick={() => onJumpTo(idx)}
+                aria-current={isCurrent ? "step" : undefined}
+                title={`Question ${idx + 1}: ${DEMO_STATUS_LABELS[status]}`}
                 className={`grid size-10 place-items-center rounded-xl font-mono text-xs font-bold border transition cursor-pointer ${btnStyle} ${
                   isCurrent ? "scale-105 shadow-md font-black" : "hover:scale-[1.02]"
                 }`}
-                title={`Question ${idx + 1}`}
               >
                 {idx + 1}
               </button>

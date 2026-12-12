@@ -1,13 +1,12 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { features } from "@/data/features";
+import { features, ROTATION_INTERVAL_MS } from "@/data/features";
 import { cn } from "@/lib/utils";
 
 interface FeatureShowcaseTabsProps {
   activeIndex: number;
   shouldPause: boolean;
-  progress: number;
   onGoTo: (index: number) => void;
   onTabKeyDown: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void;
 }
@@ -15,7 +14,6 @@ interface FeatureShowcaseTabsProps {
 export function FeatureShowcaseTabs({
   activeIndex,
   shouldPause,
-  progress,
   onGoTo,
   onTabKeyDown,
 }: FeatureShowcaseTabsProps) {
@@ -47,16 +45,18 @@ export function FeatureShowcaseTabs({
                 : "text-muted-foreground hover:bg-white/60 hover:text-foreground",
             )}
           >
-            {/* Top indicator bar with smooth live progress */}
-            <div className="absolute inset-x-0 top-0 h-0.75 bg-transparent">
+            {/* Top indicator bar with CSS-driven live progress */}
+            <div className="absolute inset-x-0 top-0 h-0.75 overflow-hidden bg-transparent">
               {isSelected && (
                 <div
+                  key={activeIndex}
                   className={cn(
-                    "h-full transition-all duration-100 ease-linear",
+                    "feature-progress-bar h-full w-full origin-left",
                     feature.accent === "red" ? "bg-brand-red" : "bg-brand-blue",
                   )}
                   style={{
-                    width: shouldPause ? "100%" : `${progress}%`,
+                    animation: `feature-progress ${ROTATION_INTERVAL_MS}ms linear forwards`,
+                    animationPlayState: shouldPause ? "paused" : "running",
                   }}
                 />
               )}

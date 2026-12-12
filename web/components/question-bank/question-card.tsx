@@ -301,6 +301,7 @@ export function QuestionCard({
             <button
               type="button"
               onClick={onPreview}
+              aria-label="Preview question"
               className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
               title="Preview question"
             >
@@ -312,6 +313,7 @@ export function QuestionCard({
             <button
               type="button"
               onClick={onDuplicate}
+              aria-label="Duplicate question"
               className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
               title="Duplicate question"
             >
@@ -333,6 +335,7 @@ export function QuestionCard({
             <button
               type="button"
               onClick={onDelete}
+              aria-label="Delete question"
               className="grid size-8 place-items-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition"
               title="Delete question"
             >

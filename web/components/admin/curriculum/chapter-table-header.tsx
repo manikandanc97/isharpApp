@@ -26,7 +26,7 @@ export function ChapterTableHeader({
   onOpenAddDialog,
 }: ChapterTableHeaderProps) {
   return (
-    <div className="border-b border-slate-200 bg-[#fbfbfa] p-5 sm:px-6">
+    <div className="border-b border-slate-200 bg-surface-soft p-5 sm:px-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">

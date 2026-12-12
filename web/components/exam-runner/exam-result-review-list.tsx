@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BookOpen, ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { QuestionDiagram } from "@/components/shared/questions/question-diagram";
+import { formatOptionDisplayLabel } from "@/lib/question-format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ExamResultPayload } from "./exam.types";
@@ -117,18 +118,26 @@ export function ExamResultReviewList({
       <div className="space-y-4">
         {filteredReview.map((item) => {
           const isExpanded = expandedQuestions[item.questionId] ?? true;
+          const correctMarks = result.test.correctMarks ?? 4;
+          const negativeMarks =
+            result.test.hasNegativeMarking === false
+              ? 0
+              : (result.test.negativeMarks ?? 1);
           const statusBadge = item.isCorrect ? (
             <Badge className="border-emerald-300 bg-emerald-100 text-3xs font-bold text-emerald-800">
-              +4 Marks (Correct)
+              +{correctMarks} {correctMarks === 1 ? "Mark" : "Marks"} (Correct)
             </Badge>
           ) : item.selectedOptionId ? (
             <Badge className="border-rose-300 bg-rose-100 text-3xs font-bold text-rose-800">
-              -1 Mark (Incorrect)
+              {negativeMarks > 0
+                ? `-${negativeMarks} ${negativeMarks === 1 ? "Mark" : "Marks"}`
+                : "0 Marks"}{" "}
+              (Incorrect)
             </Badge>
           ) : (
             <Badge
               variant="outline"
-              className="text-3xs font-bold text-slate-500"
+              className="text-3xs font-bold text-slate-600"
             >
               0 Marks (Skipped)
             </Badge>
@@ -191,16 +200,10 @@ export function ExamResultReviewList({
                     {item.options.map((opt, optIdx) => {
                       const isUserChoice = item.selectedOptionId === opt.id;
                       const isCanonicalCorrect = opt.isCorrect;
-                      const legacy = ["A", "B", "C", "D"];
-                      const legacyIdx = opt.label
-                        ? legacy.indexOf(opt.label.toUpperCase())
-                        : -1;
-                      const displayLabel =
-                        legacyIdx !== -1
-                          ? String(legacyIdx + 1)
-                          : /^[0-9]+$/.test(opt.label ?? "")
-                            ? String(opt.label)
-                            : String(optIdx + 1);
+                      const displayLabel = formatOptionDisplayLabel(
+                        opt.label,
+                        optIdx,
+                      );
 
                       let optStyle =
                         "border-slate-200 bg-slate-50/50 text-slate-700";
@@ -242,12 +245,12 @@ export function ExamResultReviewList({
                             )}
                           </div>
                           {isCanonicalCorrect && (
-                            <span className="rounded bg-emerald-600 px-1.5 py-0.2 font-mono text-3xs font-bold text-white">
+                            <span className="rounded bg-emerald-600 px-1.5 py-0.5 font-mono text-3xs font-bold text-white">
                               CORRECT
                             </span>
                           )}
                           {isUserChoice && !isCanonicalCorrect && (
-                            <span className="rounded bg-rose-600 px-1.5 py-0.2 font-mono text-3xs font-bold text-white">
+                            <span className="rounded bg-rose-600 px-1.5 py-0.5 font-mono text-3xs font-bold text-white">
                               YOUR CHOICE
                             </span>
                           )}

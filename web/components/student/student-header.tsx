@@ -78,27 +78,30 @@ export function StudentHeader({
             <div className="hidden xs:flex items-center px-2 text-slate-400">
               <Globe className="size-3.5" />
             </div>
-            {(
-              [
-                { id: "bilingual" as const, label: "தமிழ்+EN" },
-                { id: "ta" as const, label: "தமிழ்" },
-                { id: "en" as const, label: "English" },
-              ] as const
-            ).map((lang) => (
-              <button
-                key={lang.id}
-                type="button"
-                onClick={() => onLanguageChange(lang.id)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-3xs sm:text-xs font-semibold transition-all cursor-pointer",
-                  selectedLanguage === lang.id
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-900",
-                )}
-              >
-                {lang.label}
-              </button>
-            ))}
+            <div role="group" aria-label="Content language" className="flex items-center gap-0.5">
+              {(
+                [
+                  { id: "bilingual" as const, label: "தமிழ்+EN" },
+                  { id: "ta" as const, label: "தமிழ்" },
+                  { id: "en" as const, label: "English" },
+                ] as const
+              ).map((lang) => (
+                <button
+                  key={lang.id}
+                  type="button"
+                  aria-pressed={selectedLanguage === lang.id}
+                  onClick={() => onLanguageChange(lang.id)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-3xs sm:text-xs font-semibold transition-all cursor-pointer",
+                    selectedLanguage === lang.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900",
+                  )}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* User Profile Menu */}

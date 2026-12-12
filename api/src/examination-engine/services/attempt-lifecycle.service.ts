@@ -64,17 +64,14 @@ export class AttemptLifecycleService {
           },
         },
       }),
-      this.findInProgressAttempt(this.prisma, testId, profileId),
+      this.findInProgressAttemptSummary(this.prisma, testId, profileId),
     ]);
 
     const now = new Date();
     assertTestOpenForAttempt(test, now);
 
     if (existingInProgress) {
-      if (existingInProgress.expiresAt < now) {
-        return this.submission.autoSubmitExpiredAttempt(existingInProgress.id);
-      }
-      return formatSanitizedAttempt(existingInProgress, test);
+      return this.resolveExistingAttempt(existingInProgress, test, now);
     }
 
     const [pastAttemptsCount, membership, testWithQuestions] = await Promise.all([
@@ -148,16 +145,21 @@ export class AttemptLifecycleService {
       ? secureShuffle(assignedQuestions)
       : [...assignedQuestions].sort((a, b) => a.position - b.position);
 
-    let createdAttempt: Awaited<ReturnType<typeof this.findInProgressAttempt>>;
+    type AttemptPayload = Awaited<ReturnType<typeof this.findAttemptWithQuestionsById>>;
+    type TxStartResult =
+      | { kind: 'created'; attempt: AttemptPayload }
+      | { kind: 'reused'; summary: { id: string; expiresAt: Date } };
+
+    let txResult: TxStartResult;
     try {
-      createdAttempt = await this.prisma.$transaction(async (tx) => {
-        const concurrentActive = await this.findInProgressAttempt(
+      txResult = await this.prisma.$transaction(async (tx): Promise<TxStartResult> => {
+        const concurrentActive = await this.findInProgressAttemptSummary(
           tx,
           testId,
           profileId,
         );
         if (concurrentActive) {
-          return concurrentActive;
+          return { kind: 'reused', summary: concurrentActive };
         }
 
       const txAttemptCount = await tx.testAttempt.count({
@@ -167,6 +169,14 @@ export class AttemptLifecycleService {
         },
       });
       if (txAttemptCount >= test.maxAttempts) {
+        const committedActive = await this.findInProgressAttemptSummary(
+          tx,
+          testId,
+          profileId,
+        );
+        if (committedActive) {
+          return { kind: 'reused', summary: committedActive };
+        }
         throw new BadRequestException(
           `You have reached the maximum allowed attempts (${test.maxAttempts}) for this examination`,
         );
@@ -282,35 +292,40 @@ export class AttemptLifecycleService {
       );
 
       return {
-        ...attempt,
-        startedAt: attempt.startedAt ?? now,
-        expiresAt: attempt.expiresAt ?? expiresAt,
-        questions: attemptQuestionsData.map((aq) => ({
-          ...aq,
-          optionMappings: optionMappingsByAqId.get(aq.id) ?? [],
-          question: itemsByQuestionId.get(aq.questionId)!.question,
-        })),
-        answers: [],
-      } as unknown as Awaited<ReturnType<typeof this.findInProgressAttempt>>;
+        kind: 'created',
+        attempt: {
+          ...attempt,
+          startedAt: attempt.startedAt ?? now,
+          expiresAt: attempt.expiresAt ?? expiresAt,
+          questions: attemptQuestionsData.map((aq) => ({
+            ...aq,
+            optionMappings: optionMappingsByAqId.get(aq.id) ?? [],
+            question: itemsByQuestionId.get(aq.questionId)!.question,
+          })),
+          answers: [],
+        } as unknown as AttemptPayload,
+      };
       }, { timeout: 20_000, maxWait: 10_000 });
     } catch (err) {
       const prismaErr = err as { code?: string };
       if (prismaErr?.code === 'P2002') {
-        const concurrentAttempt = await this.findInProgressAttempt(
+        const concurrentAttempt = await this.findInProgressAttemptSummary(
           this.prisma,
           testId,
           profileId,
         );
         if (concurrentAttempt) {
-          if (concurrentAttempt.expiresAt < now) {
-            return this.submission.autoSubmitExpiredAttempt(concurrentAttempt.id);
-          }
-          return formatSanitizedAttempt(concurrentAttempt, test);
+          return this.resolveExistingAttempt(concurrentAttempt, test, now);
         }
       }
       throw err;
     }
 
+    if (txResult.kind === 'reused') {
+      return this.resolveExistingAttempt(txResult.summary, test, now);
+    }
+
+    const createdAttempt = txResult.attempt;
     if (createdAttempt && createdAttempt.expiresAt < now) {
       return this.submission.autoSubmitExpiredAttempt(createdAttempt.id);
     }
@@ -318,7 +333,7 @@ export class AttemptLifecycleService {
     return formatSanitizedAttempt(createdAttempt!, test);
   }
 
-  private findInProgressAttempt(
+  private findInProgressAttemptSummary(
     db: Pick<PrismaService, 'testAttempt'>,
     testId: string,
     profileId: string,
@@ -329,6 +344,37 @@ export class AttemptLifecycleService {
         studentProfileId: profileId,
         status: TestAttemptStatus.IN_PROGRESS,
       },
+      select: {
+        id: true,
+        expiresAt: true,
+      },
+    });
+  }
+
+  private async resolveExistingAttempt(
+    existing: { id: string; expiresAt: Date; questions?: unknown[] },
+    test: Parameters<typeof formatSanitizedAttempt>[1],
+    now: Date,
+  ) {
+    if (existing.expiresAt < now) {
+      return this.submission.autoSubmitExpiredAttempt(existing.id);
+    }
+    if (Array.isArray(existing.questions)) {
+      return formatSanitizedAttempt(
+        existing as unknown as Parameters<typeof formatSanitizedAttempt>[0],
+        test,
+      );
+    }
+    const fullAttempt = await this.findAttemptWithQuestionsById(existing.id);
+    if (!fullAttempt) {
+      throw new BadRequestException('Active attempt could not be loaded');
+    }
+    return formatSanitizedAttempt(fullAttempt, test);
+  }
+
+  private findAttemptWithQuestionsById(attemptId: string) {
+    return this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
       include: {
         questions: {
           orderBy: { position: 'asc' },

@@ -5,37 +5,49 @@ import type { StudentAnswerState } from "./exam.types";
 
 export type SaveStatus = "saved" | "saving" | "error" | "offline";
 
-interface UseExamAutosaveOptions {
+export interface ExamAutosaveControllerOptions {
   attemptId: string;
+  fetchImpl?: typeof fetch;
+  isOnline?: () => boolean;
+  onStatusChange?: (status: SaveStatus) => void;
+  onSavedAt?: (date: Date) => void;
+  onError?: (message: string | null) => void;
 }
 
-export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
-  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(new Date());
-  const [saveError, setSaveError] = useState<string | null>(null);
+/**
+ * Creates a serialized, race-safe autosave controller for CBT exam answers.
+ * Extracted for direct unit testing of lost-answer prevention and expiry flush.
+ */
+export function createExamAutosaveController({
+  attemptId,
+  fetchImpl = fetch,
+  isOnline = () => (typeof navigator !== "undefined" ? navigator.onLine : true),
+  onStatusChange,
+  onSavedAt,
+  onError,
+}: ExamAutosaveControllerOptions) {
+  const seqMap = new Map<string, number>();
+  const questionChainMap = new Map<string, Promise<boolean>>();
+  const inFlightPromises = new Set<Promise<boolean>>();
+  const retryQueue = new Map<string, StudentAnswerState>();
+  let inFlightCount = 0;
 
-  // Monotonic sequence counters per question to prevent out-of-order race conditions
-  const seqRef = useRef<Map<string, number>>(new Map());
-  // Pending queue for retry when offline
-  const retryQueueRef = useRef<Map<string, StudentAnswerState>>(new Map());
-  const inFlightCountRef = useRef<number>(0);
-  const isOnlineRef = useRef<boolean>(typeof navigator !== "undefined" ? navigator.onLine : true);
+  const saveAnswer = (answer: StudentAnswerState): Promise<boolean> => {
+    const qId = answer.questionId;
+    const nextSeq = (seqMap.get(qId) || 0) + 1;
+    seqMap.set(qId, nextSeq);
 
-  const saveAnswer = useCallback(
-    async (answer: StudentAnswerState): Promise<boolean> => {
-      const qId = answer.questionId;
-      const nextSeq = (seqRef.current.get(qId) || 0) + 1;
-      seqRef.current.set(qId, nextSeq);
-
-      if (!isOnlineRef.current || (typeof navigator !== "undefined" && !navigator.onLine)) {
-        retryQueueRef.current.set(qId, answer);
-        setSaveStatus("offline");
+    const prevChain = questionChainMap.get(qId) ?? Promise.resolve(true);
+    const runSave = prevChain.then(async (): Promise<boolean> => {
+      if (!isOnline()) {
+        retryQueue.set(qId, answer);
+        onStatusChange?.("offline");
         return false;
       }
 
-      setSaveStatus("saving");
-      setSaveError(null);
-      inFlightCountRef.current += 1;
+      onStatusChange?.("saving");
+      onError?.(null);
+      inFlightCount += 1;
 
       try {
         const payload = {
@@ -47,16 +59,14 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
           timeSpentSeconds: answer.timeSpentSeconds,
         };
 
-        const res = await fetch(`/api/exam/attempts/${attemptId}/answer`, {
+        const res = await fetchImpl(`/api/exam/attempts/${attemptId}/answer`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
           keepalive: true,
         });
 
-        // Check if a newer request for this question was initiated while this one was in-flight
-        if (seqRef.current.get(qId) !== nextSeq) {
-          // Superseded by newer request
+        if (seqMap.get(qId) !== nextSeq) {
           return true;
         }
 
@@ -65,55 +75,122 @@ export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
           throw new Error(errData.message || "Failed to save answer");
         }
 
-        // Successfully saved
-        retryQueueRef.current.delete(qId);
-        setSaveStatus("saved");
-        setLastSavedAt(new Date());
+        retryQueue.delete(qId);
+        onStatusChange?.("saved");
+        onSavedAt?.(new Date());
         return true;
       } catch (err) {
-        // Only set error if this was the latest attempt for this question
-        if (seqRef.current.get(qId) === nextSeq) {
-          retryQueueRef.current.set(qId, answer);
-          setSaveStatus("error");
-          setSaveError(err instanceof Error ? err.message : "Network error while saving response");
+        if (seqMap.get(qId) === nextSeq) {
+          retryQueue.set(qId, answer);
+          onStatusChange?.("error");
+          onError?.(
+            err instanceof Error
+              ? err.message
+              : "Network error while saving response",
+          );
         }
         return false;
       } finally {
-        inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
+        inFlightCount = Math.max(0, inFlightCount - 1);
       }
-    },
-    [attemptId]
-  );
+    });
 
-  const flushRetryQueue = useCallback(async () => {
-    if (retryQueueRef.current.size === 0) {
-      setSaveStatus("saved");
+    questionChainMap.set(qId, runSave);
+    inFlightPromises.add(runSave);
+    void runSave.finally(() => {
+      inFlightPromises.delete(runSave);
+      if (questionChainMap.get(qId) === runSave) {
+        questionChainMap.delete(qId);
+      }
+    });
+
+    return runSave;
+  };
+
+  const flushRetryQueue = async (): Promise<void> => {
+    if (inFlightPromises.size > 0) {
+      await Promise.allSettled(Array.from(inFlightPromises));
+    }
+
+    if (retryQueue.size === 0) {
+      if (isOnline()) {
+        onStatusChange?.("saved");
+      }
       return;
     }
 
-    const items = Array.from(retryQueueRef.current.values());
+    const items = Array.from(retryQueue.values());
     for (const item of items) {
       await saveAnswer(item);
     }
-  }, [saveAnswer]);
+  };
+
+  return {
+    saveAnswer,
+    flushRetryQueue,
+    hasPendingWork: () => retryQueue.size > 0 || inFlightCount > 0,
+    getRetryQueueSize: () => retryQueue.size,
+  };
+}
+
+interface UseExamAutosaveOptions {
+  attemptId: string;
+}
+
+export function useExamAutosave({ attemptId }: UseExamAutosaveOptions) {
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(new Date());
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const isOnlineRef = useRef<boolean>(
+    typeof navigator !== "undefined" ? navigator.onLine : true,
+  );
+
+  const controllerRef = useRef<ReturnType<
+    typeof createExamAutosaveController
+  > | null>(null);
+
+  const getController = useCallback(() => {
+    if (controllerRef.current == null) {
+      controllerRef.current = createExamAutosaveController({
+        attemptId,
+        isOnline: () =>
+          isOnlineRef.current &&
+          (typeof navigator === "undefined" || navigator.onLine),
+        onStatusChange: setSaveStatus,
+        onSavedAt: setLastSavedAt,
+        onError: setSaveError,
+      });
+    }
+    return controllerRef.current;
+  }, [attemptId]);
+
+  const saveAnswer = useCallback(
+    (answer: StudentAnswerState): Promise<boolean> =>
+      getController().saveAnswer(answer),
+    [getController],
+  );
+
+  const flushRetryQueue = useCallback(
+    (): Promise<void> => getController().flushRetryQueue(),
+    [getController],
+  );
 
   // Warn before closing/reloading tab if answers are still queued or in-flight
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
-      if (retryQueueRef.current.size > 0 || inFlightCountRef.current > 0) {
+      if (getController().hasPendingWork()) {
         event.preventDefault();
       }
     }
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, []);
+  }, [getController]);
 
   // Network offline / online detection
   useEffect(() => {
     function handleOnline() {
       isOnlineRef.current = true;
       setSaveStatus("saving");
-      // Flush retry queue
       void flushRetryQueue();
     }
 

@@ -362,6 +362,11 @@
   100% { transform: translateX(115%); }
 }
 
+@keyframes feature-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 @layer components {
   .type-hero {
     font-size: var(--text-hero);
@@ -527,5 +532,10 @@
   [data-slot="skeleton"][data-shimmer="true"]::after {
     animation: none;
     opacity: 0;
+  }
+
+  .feature-progress-bar {
+    animation: none !important;
+    transform: scaleX(1) !important;
   }
 }

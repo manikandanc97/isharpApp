@@ -239,7 +239,7 @@ export function ChapterTable({
       </div>
 
       {filteredChapters.length > 0 && (
-        <div className="border-t border-slate-200 bg-[#fbfbfa] px-5 py-3.5">
+        <div className="border-t border-slate-200 bg-surface-soft px-5 py-3.5">
           <TablePagination
             page={currentPage}
             pageSize={pageSize}

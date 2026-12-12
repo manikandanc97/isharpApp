@@ -53,7 +53,7 @@ export function QuestionBankHeader({
   ];
 
   return (
-    <div className="border-b border-slate-200 bg-[#fbfbfa] px-5 py-5 sm:px-7 sm:py-6">
+    <div className="border-b border-slate-200 bg-surface-soft px-5 py-5 sm:px-7 sm:py-6">
       <Stack gap="lg">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

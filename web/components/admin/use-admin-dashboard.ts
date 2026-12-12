@@ -197,10 +197,10 @@ export function useAdminDashboard(activeSection: Section = "overview") {
     setSectionLoading(false);
   }, [activeSection, fetchCoursesSectionData, fetchStudentsSectionData, session]);
 
-  function showNotice(message: string) {
+  const showNotice = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 3000);
-  }
+  }, []);
 
   async function signOut() {
     if (signingOut) return;

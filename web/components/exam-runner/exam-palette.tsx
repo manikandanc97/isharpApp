@@ -75,6 +75,14 @@ export function ExamPaletteLegend({
   );
 }
 
+const STATUS_LABELS: Record<QuestionStatus, string> = {
+  not_visited: "Not visited",
+  unanswered: "Not answered",
+  answered: "Answered",
+  marked_for_review: "Marked for review",
+  answered_and_marked: "Answered and marked for review",
+};
+
 export function ExamPaletteGrid({
   questions,
   visibleIndices,
@@ -113,6 +121,8 @@ export function ExamPaletteGrid({
             key={q.id}
             type="button"
             onClick={() => onJumpTo(qIdx)}
+            aria-current={isCurrent ? "step" : undefined}
+            title={`Question ${qIdx + 1}: ${STATUS_LABELS[status]}`}
             className={`relative flex ${compact ? "h-8" : "h-9"} w-full items-center justify-center rounded-lg border font-mono text-xs font-bold transition-all ${bgClass} ${
               isCurrent
                 ? compact

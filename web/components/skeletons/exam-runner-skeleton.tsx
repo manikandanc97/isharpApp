@@ -79,7 +79,7 @@ export function ExamRunnerSkeleton() {
         </div>
 
         {/* Right Palette (Desktop) */}
-        <aside className="hidden lg:flex w-80 shrink-0 flex-col bg-slate-50 border-l border-slate-200 p-4 space-y-4">
+        <aside className="hidden md:flex w-72 lg:w-80 shrink-0 flex-col bg-slate-50 border-l border-slate-200 p-4 space-y-4">
           {/* Candidate Card */}
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
             <Skeleton className="size-10 rounded-full" />

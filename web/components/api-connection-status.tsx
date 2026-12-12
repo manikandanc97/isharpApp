@@ -1,29 +1,4 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { createApiClient } from '@/lib/api-client';
-
-const frontendApi = createApiClient({ baseUrl: '', defaultTimeoutMs: 4_000 });
-
 export function ApiConnectionStatus() {
-  const [, setIsLive] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    frontendApi
-      .request('/api/health', { cache: 'no-store' })
-      .then(() => {
-        if (active) setIsLive(true);
-      })
-      .catch(() => {
-        // Fallback to active state without alarming public visitors
-        if (active) setIsLive(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   return (
     <div
       aria-live="polite"

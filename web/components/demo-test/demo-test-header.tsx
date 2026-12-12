@@ -1,14 +1,56 @@
 "use client";
 
+import type { MutableRefObject } from "react";
 import { Clock, LayoutGrid, Maximize2, Minimize2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "./demo-test-calculator";
+import { useDemoTestTimer } from "./use-demo-test-timer";
+
+function DemoTestTimerPill({
+  totalSeconds,
+  startedAtMs,
+  isSubmittedRef,
+  onAutoSubmit,
+}: {
+  totalSeconds: number;
+  startedAtMs: number;
+  isSubmittedRef: MutableRefObject<boolean>;
+  onAutoSubmit: () => void;
+}) {
+  const { secondsRemaining, isLowTime } = useDemoTestTimer({
+    totalSeconds,
+    startedAtMs,
+    isSubmittedRef,
+    onAutoSubmit,
+  });
+
+  return (
+    <div
+      role="timer"
+      aria-label="Time remaining"
+      className={`flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs sm:text-sm font-bold shadow-2xs transition ${
+        isLowTime
+          ? "border-rose-400 bg-rose-50 text-rose-700 animate-pulse"
+          : "border-slate-300 bg-slate-50 text-slate-800"
+      }`}
+    >
+      <Clock
+        className={`size-3.5 sm:size-4 ${
+          isLowTime ? "text-rose-600" : "text-brand-blue"
+        }`}
+      />
+      <span>Time Left: {formatTime(secondsRemaining)}</span>
+    </div>
+  );
+}
 
 export interface DemoTestHeaderProps {
   code: string;
   title: string;
-  secondsRemaining: number;
-  isLowTime: boolean;
+  totalSeconds: number;
+  startedAtMs: number;
+  isSubmittedRef: MutableRefObject<boolean>;
+  onAutoSubmit: () => void;
   langMode: "en" | "ta";
   onLangChange: (lang: "en" | "ta") => void;
   isFullscreen: boolean;
@@ -23,8 +65,10 @@ export interface DemoTestHeaderProps {
 export function DemoTestHeader({
   code,
   title,
-  secondsRemaining,
-  isLowTime,
+  totalSeconds,
+  startedAtMs,
+  isSubmittedRef,
+  onAutoSubmit,
   langMode,
   onLangChange,
   isFullscreen,
@@ -52,44 +96,42 @@ export function DemoTestHeader({
 
       {/* Center Timer Indicator */}
       <div className="flex items-center gap-2">
-        <div
-          className={`flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs sm:text-sm font-bold shadow-2xs transition ${
-            isLowTime
-              ? "border-rose-400 bg-rose-50 text-rose-700 animate-pulse"
-              : "border-slate-300 bg-slate-50 text-slate-800"
-          }`}
-        >
-          <Clock
-            className={`size-3.5 sm:size-4 ${
-              isLowTime ? "text-rose-600" : "text-brand-blue"
-            }`}
-          />
-          <span>Time Left: {formatTime(secondsRemaining)}</span>
-        </div>
+        <DemoTestTimerPill
+          totalSeconds={totalSeconds}
+          startedAtMs={startedAtMs}
+          isSubmittedRef={isSubmittedRef}
+          onAutoSubmit={onAutoSubmit}
+        />
       </div>
 
       {/* Right Tools & Language & Submit */}
       <div className="flex items-center gap-2">
         {/* Language Switcher */}
-        <div className="hidden md:inline-flex rounded-full bg-slate-100 p-0.5 text-xs font-semibold">
+        <div
+          role="group"
+          aria-label="Question language"
+          className="hidden md:inline-flex rounded-full bg-slate-100 p-0.5 text-xs font-semibold"
+        >
           <button
             type="button"
+            aria-pressed={langMode === "ta"}
             onClick={() => onLangChange("ta")}
             className={`rounded-full px-2.5 py-1 transition ${
               langMode === "ta"
                 ? "bg-white text-slate-900 shadow-2xs font-bold"
-                : "text-slate-500 hover:text-slate-900"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             தமிழ் + English (Both)
           </button>
           <button
             type="button"
+            aria-pressed={langMode === "en"}
             onClick={() => onLangChange("en")}
             className={`rounded-full px-2.5 py-1 transition ${
               langMode === "en"
                 ? "bg-white text-slate-900 shadow-2xs font-bold"
-                : "text-slate-500 hover:text-slate-900"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             English (Only)
@@ -101,6 +143,7 @@ export function DemoTestHeader({
           variant="outline"
           size="sm"
           onClick={onToggleFullscreen}
+          aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
           className="hidden sm:inline-flex size-8 p-0 rounded-full border-slate-300 text-slate-600 hover:text-slate-900"
           title="Toggle Fullscreen"
         >
@@ -137,7 +180,8 @@ export function DemoTestHeader({
         <button
           type="button"
           onClick={onOpenExitDialog}
-          className="p-1 rounded-full text-slate-400 hover:text-slate-600 transition"
+          aria-label="Exit demo test"
+          className="p-1 rounded-full text-slate-500 hover:text-slate-700 transition"
           title="Exit Test"
         >
           <X className="size-4" />

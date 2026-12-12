@@ -14,20 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { StudentPortalData, TabId } from "./student-types";
 
-export {
-  calculateCurriculumReadiness,
-  calculateProgressPercentage,
-  calculateSubjectDistribution,
-  calculateSyllabusCoverage,
-  getActivityRoadmapStats,
-} from "./tabs/student-analytics-calculator";
-export {
-  StudentActivityRoadmap,
-  StudentAnalyticsEngineNotice,
-} from "./tabs/student-activity-roadmap";
-export { StudentAnalyticsSummary } from "./tabs/student-analytics-summary";
-export { StudentSubjectDistribution } from "./tabs/student-subject-distribution";
-
 interface StudentAnalyticsTabProps {
   data: StudentPortalData;
   onTabChange: (tab: TabId) => void;

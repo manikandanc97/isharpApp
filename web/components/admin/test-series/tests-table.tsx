@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { AlertCircle, FileQuestion, Plus, RefreshCw } from "lucide-react";
+import { TablePagination } from "@/components/shared/data-display/table-pagination";
+import { EmptyState } from "@/components/shared/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CategoryTestItem, SubjectWithChapters } from "./types";
@@ -191,33 +193,34 @@ export function TestsTable({
             </Button>
           </div>
         ) : tests.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 px-4 py-14 text-center">
-            <div className="grid size-10 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-              <FileQuestion className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-slate-900">
-                No tests in {categoryName}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {search || subjectFilter !== "ALL" || statusFilter !== "ALL"
-                  ? "No tests match your current search or filters."
-                  : "Create your first test in this category to get started."}
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={onCreateTest}
-              className="mt-1 cursor-pointer gap-1.5 rounded-xl bg-brand-blue text-xs font-semibold text-white hover:bg-brand-blue/90"
-            >
-              <Plus className="size-3.5" />
-              Create Test
-            </Button>
-          </div>
+          <EmptyState
+            icon={
+              <div className="grid size-10 place-items-center rounded-2xl bg-slate-100 text-slate-500">
+                <FileQuestion className="size-5" aria-hidden="true" />
+              </div>
+            }
+            text={`No tests in ${categoryName}`}
+            description={
+              search || subjectFilter !== "ALL" || statusFilter !== "ALL"
+                ? "No tests match your current search or filters."
+                : "Create your first test in this category to get started."
+            }
+            action={
+              <Button
+                type="button"
+                size="sm"
+                onClick={onCreateTest}
+                className="cursor-pointer gap-1.5 rounded-xl bg-brand-blue text-xs font-semibold text-white hover:bg-brand-blue/90"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                Create Test
+              </Button>
+            }
+            className="px-4 py-14 text-center text-sm font-semibold text-slate-900"
+          />
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50/95 text-[11px] font-semibold uppercase tracking-wider text-slate-500 backdrop-blur-xs">
+            <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50/95 text-3xs font-semibold uppercase tracking-wider text-slate-500 backdrop-blur-xs">
               <tr>
                 <th className="px-4 py-2.5">Test</th>
                 <th className="px-3 py-2.5 text-right">Pattern</th>
@@ -244,35 +247,14 @@ export function TestsTable({
       </div>
 
       {totalCount > 0 && (
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500">
-          <span>
-            {tests.length} of {totalCount}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 cursor-pointer px-2 text-[11px]"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-            >
-              Prev
-            </Button>
-            <span className="px-1.5 font-medium text-slate-700">
-              {page} / {totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 cursor-pointer px-2 text-[11px]"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
-            >
-              Next
-            </Button>
-          </div>
+        <div className="border-t border-slate-100 bg-surface-soft px-4 py-2.5">
+          <TablePagination
+            page={page}
+            pageSize={Math.max(1, Math.ceil(totalCount / Math.max(1, totalPages)))}
+            totalItems={totalCount}
+            onPageChange={onPageChange}
+            unitLabel="tests"
+          />
         </div>
       )}
 

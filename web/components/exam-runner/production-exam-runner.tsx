@@ -19,7 +19,6 @@ import type {
   StudentAnswerState,
 } from "./exam.types";
 import { useExamAutosave } from "./use-exam-autosave";
-import { useExamTimer } from "./use-exam-timer";
 import { useFullscreenToggle } from "@/hooks/use-fullscreen-toggle";
 import {
   computePaletteSummaryCounts,
@@ -77,30 +76,42 @@ export function ProductionExamRunner({
     timeSpentSeconds: 0,
   };
 
+  const timeSpentRef = useRef<Record<string, number>>({});
+  const activeQuestionIdRef = useRef(currentQuestion.id);
+  const questionEnteredAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const initial: Record<string, number> = {};
+    questions.forEach((q) => {
+      initial[q.id] = q.savedAnswer?.timeSpentSeconds ?? 0;
+    });
+    timeSpentRef.current = initial;
+    questionEnteredAtRef.current = Date.now();
+  }, [questions]);
+
+  const flushActiveQuestionTime = useCallback(() => {
+    const now = Date.now();
+    const enteredAt = questionEnteredAtRef.current || now;
+    const elapsed = Math.max(0, Math.floor((now - enteredAt) / 1000));
+    const qId = activeQuestionIdRef.current;
+    const nextTotal = (timeSpentRef.current[qId] ?? 0) + elapsed;
+    timeSpentRef.current[qId] = nextTotal;
+    questionEnteredAtRef.current = now;
+    return nextTotal;
+  }, []);
+
+  useEffect(() => {
+    if (activeQuestionIdRef.current !== currentQuestion.id) {
+      flushActiveQuestionTime();
+      activeQuestionIdRef.current = currentQuestion.id;
+      questionEnteredAtRef.current = Date.now();
+    }
+  }, [currentQuestion.id, flushActiveQuestionTime]);
+
   const answersRef = useRef(answers);
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
-
-  // Tick time spent on current question every second
-  useEffect(() => {
-    const qId = currentQuestion.id;
-    const interval = setInterval(() => {
-      setAnswers((prev) => {
-        const existing = prev[qId];
-        if (!existing) return prev;
-        return {
-          ...prev,
-          [qId]: {
-            ...existing,
-            timeSpentSeconds: (existing.timeSpentSeconds || 0) + 1,
-          },
-        };
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [currentQuestion.id]);
 
   // Handle final submission to server
   const handleFinalSubmit = useCallback(async () => {
@@ -137,15 +148,9 @@ export function ProductionExamRunner({
     }
   }, [attemptId, isSubmitting, onSubmitted, retryFailedSaves]);
 
-  // Server-synchronized timer
-  const { secondsRemaining, isLowTime, markSubmitted } = useExamTimer({
-    expiresAt,
-    initialSecondsRemaining: initialSeconds,
-    onAutoSubmit: () => {
-      markSubmitted();
-      handleFinalSubmit();
-    },
-  });
+  const handleAutoSubmit = useCallback(() => {
+    void handleFinalSubmit();
+  }, [handleFinalSubmit]);
 
   // Filtered indices by subject
   const visibleIndices = useMemo(() => {
@@ -161,21 +166,21 @@ export function ProductionExamRunner({
       const targetQ = questions[targetIndex];
       if (!targetQ) return;
 
-      setAnswers((prev) => {
-        const existing = prev[targetQ.id];
-        if (existing?.visited) return prev;
-        const updated = {
-          ...(existing || {
-            questionId: targetQ.id,
-            markedForReview: false,
-            timeSpentSeconds: 0,
-          }),
-          visited: true,
-        };
-        // Background sync visited status
-        saveAnswer(updated);
-        return { ...prev, [targetQ.id]: updated };
-      });
+      const existing = answersRef.current[targetQ.id];
+      if (existing?.visited) return;
+
+      const updated: StudentAnswerState = {
+        ...(existing || {
+          questionId: targetQ.id,
+          markedForReview: false,
+          timeSpentSeconds: 0,
+        }),
+        visited: true,
+      };
+      const next = { ...answersRef.current, [targetQ.id]: updated };
+      answersRef.current = next;
+      setAnswers(next);
+      void saveAnswer(updated);
     },
     [questions, saveAnswer]
   );
@@ -183,38 +188,42 @@ export function ProductionExamRunner({
   // Option selection with immediate server autosave
   const handleSelectOption = useCallback(
     (optionId: string) => {
-      setAnswers((prev) => {
-        const existing = prev[currentQuestion.id] || {
-          questionId: currentQuestion.id,
-          markedForReview: false,
-          visited: true,
-          timeSpentSeconds: 0,
-        };
-        const updated: StudentAnswerState = {
-          ...existing,
-          selectedOptionId: optionId,
-          visited: true,
-        };
-        saveAnswer(updated);
-        return { ...prev, [currentQuestion.id]: updated };
-      });
+      const timeSpentSeconds = flushActiveQuestionTime();
+      const existing = answersRef.current[currentQuestion.id] || {
+        questionId: currentQuestion.id,
+        markedForReview: false,
+        visited: true,
+        timeSpentSeconds,
+      };
+      const updated: StudentAnswerState = {
+        ...existing,
+        selectedOptionId: optionId,
+        visited: true,
+        timeSpentSeconds,
+      };
+      const next = { ...answersRef.current, [currentQuestion.id]: updated };
+      answersRef.current = next;
+      setAnswers(next);
+      void saveAnswer(updated);
     },
-    [currentQuestion.id, saveAnswer]
+    [currentQuestion.id, flushActiveQuestionTime, saveAnswer]
   );
 
   // Clear response with server autosave
   const handleClearResponse = useCallback(() => {
-    setAnswers((prev) => {
-      const existing = prev[currentQuestion.id];
-      if (!existing) return prev;
-      const updated: StudentAnswerState = {
-        ...existing,
-        selectedOptionId: undefined,
-      };
-      saveAnswer(updated);
-      return { ...prev, [currentQuestion.id]: updated };
-    });
-  }, [currentQuestion.id, saveAnswer]);
+    const timeSpentSeconds = flushActiveQuestionTime();
+    const existing = answersRef.current[currentQuestion.id];
+    if (!existing) return;
+    const updated: StudentAnswerState = {
+      ...existing,
+      selectedOptionId: undefined,
+      timeSpentSeconds,
+    };
+    const next = { ...answersRef.current, [currentQuestion.id]: updated };
+    answersRef.current = next;
+    setAnswers(next);
+    void saveAnswer(updated);
+  }, [currentQuestion.id, flushActiveQuestionTime, saveAnswer]);
 
   // Navigation handlers
   const handlePrev = useCallback(() => {
@@ -234,19 +243,19 @@ export function ProductionExamRunner({
   }, [markVisited, questions.length]);
 
   const handleToggleMarkForReview = useCallback(() => {
-    setAnswers((prev) => {
-      const existing = prev[currentQuestion.id] || {
-        questionId: currentQuestion.id,
-        visited: true,
-        timeSpentSeconds: 0,
-      };
-      const updated: StudentAnswerState = {
-        ...existing,
-        markedForReview: !existing.markedForReview,
-      };
-      saveAnswer(updated);
-      return { ...prev, [currentQuestion.id]: updated };
-    });
+    const existing = answersRef.current[currentQuestion.id] || {
+      questionId: currentQuestion.id,
+      visited: true,
+      timeSpentSeconds: 0,
+    };
+    const updated: StudentAnswerState = {
+      ...existing,
+      markedForReview: !existing.markedForReview,
+    };
+    const next = { ...answersRef.current, [currentQuestion.id]: updated };
+    answersRef.current = next;
+    setAnswers(next);
+    void saveAnswer(updated);
     handleNext();
   }, [currentQuestion.id, handleNext, saveAnswer]);
 
@@ -280,8 +289,9 @@ export function ProductionExamRunner({
       <ExamHeader
         code={initialAttempt.code}
         title={initialAttempt.title}
-        secondsRemaining={secondsRemaining}
-        isLowTime={isLowTime}
+        expiresAt={expiresAt}
+        initialSecondsRemaining={initialSeconds}
+        onAutoSubmit={handleAutoSubmit}
         saveStatus={saveStatus}
         langMode={langMode}
         onLangChange={setLangMode}
@@ -306,7 +316,7 @@ export function ProductionExamRunner({
           }`}
         >
           <span>All Subjects</span>
-          <span className="rounded-full bg-slate-700/50 px-1.5 py-0.2 font-mono text-2xs text-white">
+          <span className="rounded-full bg-slate-700/50 px-1.5 py-0.5 font-mono text-2xs text-white">
             {questions.length}
           </span>
         </button>
@@ -325,7 +335,13 @@ export function ProductionExamRunner({
               }`}
             >
               <span>{sub.name}</span>
-              <span className="rounded-full bg-slate-200 px-1.5 py-0.2 font-mono text-2xs">
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-2xs ${
+                  isSelected
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
                 {sub.count}
               </span>
             </button>
@@ -385,7 +401,8 @@ export function ProductionExamRunner({
         answeredCount={attemptedCount}
         unattemptedCount={remainingCount}
         markedCount={summaryCounts.marked}
-        secondsRemaining={secondsRemaining}
+        expiresAt={expiresAt}
+        initialSecondsRemaining={initialSeconds}
         isSubmitting={isSubmitting}
         onConfirmSubmit={handleFinalSubmit}
       />

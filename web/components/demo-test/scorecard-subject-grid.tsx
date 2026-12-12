@@ -1,5 +1,3 @@
-"use client";
-
 import { Clock, Timer, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatSecondsOrMinutes, formatTime } from "./demo-test-calculator";
@@ -33,10 +31,11 @@ export function ScorecardSubjectGrid({ report }: ScorecardSubjectGridProps) {
               <div className="mt-2.5 flex items-center justify-between text-2xs text-slate-500">
                 <span className="text-emerald-700 font-semibold">{sub.correct} Correct</span>
                 <span className="text-rose-600 font-semibold">{sub.wrong} Wrong</span>
-                <span className="text-slate-400">{sub.skipped} Skipped</span>
+                <span className="text-slate-600">{sub.skipped} Skipped</span>
                 {sub.timeSpentSeconds !== undefined && (
-                  <span className="font-mono text-slate-600 font-bold">
-                    ⏱️ {formatTime(sub.timeSpentSeconds)}
+                  <span className="inline-flex items-center gap-1 font-mono text-slate-600 font-bold">
+                    <Clock className="size-3" aria-hidden="true" />
+                    {formatTime(sub.timeSpentSeconds)}
                   </span>
                 )}
               </div>
@@ -84,7 +83,7 @@ export function ScorecardSubjectGrid({ report }: ScorecardSubjectGridProps) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             {/* Avg Time / Q */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-1">
-              <span className="text-2xs font-semibold text-slate-400 uppercase">Avg Time / Q</span>
+              <span className="text-2xs font-semibold text-slate-500 uppercase">Avg Time / Q</span>
               <p className="text-xl font-black text-slate-900">
                 {report.timeAnalytics.avgTimePerQuestion}s
               </p>

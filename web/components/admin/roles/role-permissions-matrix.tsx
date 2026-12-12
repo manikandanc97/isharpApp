@@ -17,8 +17,8 @@ function PermissionSummaryBadge({ perm }: { perm?: ScreenPermission }) {
 
   if (perm.canRead && perm.canCreate && perm.canEdit && perm.canDelete) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-        <CheckCircle2 className="size-4 text-emerald-600" />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+        <CheckCircle2 className="size-3.5 text-emerald-600" />
         <span>Full Control</span>
       </span>
     );
@@ -31,7 +31,7 @@ function PermissionSummaryBadge({ perm }: { perm?: ScreenPermission }) {
   if (perm.canDelete) actions.push("Delete");
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+    <span className="inline-flex items-center rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
       {actions.join(" · ")}
     </span>
   );
@@ -39,17 +39,22 @@ function PermissionSummaryBadge({ perm }: { perm?: ScreenPermission }) {
 
 export function RolePermissionsMatrix({ roles }: { roles: RoleDefinition[] }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-      <div className="border-b border-slate-200 bg-[#fbfbfa] p-5 sm:px-7">
-        <h3 className="text-base font-bold text-slate-900">
+    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="border-b border-slate-200/80 bg-slate-50/50 p-5 sm:px-7">
+        <h3 className="text-base font-bold tracking-tight text-slate-900">
           Screen &amp; Module Permissions Matrix
         </h3>
-        <p className="text-xs text-slate-500">
+        <p className="mt-0.5 text-xs text-slate-500">
           Live breakdown of View, Create, Edit, and Delete access per role
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Screen and module permissions matrix"
+      >
         <table className="w-full text-left text-xs">
           <thead className="border-b border-slate-200 bg-slate-50 text-3xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>

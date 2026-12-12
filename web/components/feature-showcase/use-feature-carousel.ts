@@ -7,39 +7,13 @@ export function useFeatureCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPointerOver, setIsPointerOver] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
-  const [progress, setProgress] = useState(0);
 
   const shouldPause = isPointerOver || hasFocus;
   const activeFeature = features[activeIndex];
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Smooth live progress bar indicator for the active slide tab
-  useEffect(() => {
-    if (shouldPause) {
-      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
-      return;
-    }
-
-    const rafId = requestAnimationFrame(() => setProgress(0));
-    const updateFrequency = 40; // ms for ultra-smooth 60fps indicator
-    const increment = (updateFrequency / ROTATION_INTERVAL_MS) * 100;
-
-    progressIntervalRef.current = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) return 0;
-        return prev + increment;
-      });
-    }, updateFrequency);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
-    };
-  }, [activeIndex, shouldPause]);
-
-  // Slide rotation timer
+  // Slide rotation timer (progress bar is driven by CSS animation in FeatureShowcaseTabs)
   useEffect(() => {
     if (
       shouldPause ||
@@ -52,17 +26,15 @@ export function useFeatureCarousel() {
 
     timerRef.current = setInterval(() => {
       setActiveIndex((current) => (current + 1) % features.length);
-      setProgress(0);
     }, ROTATION_INTERVAL_MS);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [activeIndex, shouldPause]);
+  }, [shouldPause]);
 
   const goTo = (index: number) => {
     setActiveIndex((index + features.length) % features.length);
-    setProgress(0);
   };
 
   function handleTabKeyDown(
@@ -99,7 +71,6 @@ export function useFeatureCarousel() {
     activeIndex,
     activeFeature,
     shouldPause,
-    progress,
     goTo,
     handleTabKeyDown,
     setIsPointerOver,

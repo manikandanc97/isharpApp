@@ -24,7 +24,7 @@ import {
 import { RegistrationConfirmation } from "./register-confirmation";
 
 const inputStyle =
-  "h-11 w-full rounded-2xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 shadow-2xs outline-hidden placeholder:text-slate-400 focus:border-brand-blue focus:ring-4 focus:ring-brand-blue/15 aria-invalid:border-rose-500 aria-invalid:ring-4 aria-invalid:ring-rose-500/15";
+  "h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs sm:text-sm font-normal text-slate-900 shadow-2xs transition-colors outline-hidden placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-blue focus:ring-3 focus:ring-brand-blue/15 aria-invalid:border-rose-500 aria-invalid:ring-3 aria-invalid:ring-rose-500/15";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -117,7 +117,7 @@ export function RegisterForm() {
   return (
     <section
       aria-labelledby="registration-heading"
-      className="w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-7 lg:col-span-6 xl:col-span-5"
+      className="w-full rounded-2xl border border-slate-200 bg-white p-4.5 shadow-card sm:p-5.5 lg:p-6 lg:col-span-6 xl:col-span-5"
     >
       {confirmationEmail ? (
         <RegistrationConfirmation email={confirmationEmail} />
@@ -190,7 +190,7 @@ export function RegisterForm() {
                   required
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "email-error" : undefined}
-                  className={cn(inputStyle, "pl-10")}
+                  className={cn(inputStyle, "pl-9")}
                   onChange={(event) => {
                     setEmail(event.target.value);
                     setErrors((current) => ({ ...current, email: undefined }));
@@ -198,7 +198,7 @@ export function RegisterForm() {
                   }}
                 />
                 <Mail
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
                 />
               </div>
@@ -246,7 +246,7 @@ export function RegisterForm() {
                 value={confirmPassword}
                 disabled={isSubmitting}
                 required
-                hasLeftIcon={false}
+                hasLeftIcon
                 aria-invalid={Boolean(errors.confirmPassword)}
                 aria-describedby={
                   errors.confirmPassword ? "confirm-password-error" : undefined

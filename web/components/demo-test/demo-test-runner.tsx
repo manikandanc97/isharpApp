@@ -15,7 +15,6 @@ import type {
   QuestionStatus,
   UserAnswerRecord,
 } from "./demo-test.types";
-import { useDemoTestTimer } from "./use-demo-test-timer";
 import { useFullscreenToggle } from "@/hooks/use-fullscreen-toggle";
 import {
   computePaletteSummaryCounts,
@@ -25,7 +24,10 @@ import {
 interface DemoTestRunnerProps {
   testPackage: DemoTestPackage;
   initialLanguage?: "en" | "ta";
-  onSubmit: (answers: Record<string, UserAnswerRecord>, timeSpentSeconds: number) => void;
+  onSubmit: (
+    answers: Record<string, UserAnswerRecord>,
+    timeSpentSeconds: number,
+  ) => void | Promise<boolean | void>;
   onExit: () => void;
 }
 
@@ -103,24 +105,60 @@ export function DemoTestRunner({
     timeSpentSeconds: 0,
   };
 
+  const [startedAtMs] = useState(() => Date.now());
+  const isSubmittedRef = useRef(false);
+  const timeSpentRef = useRef<Record<string, number>>({});
+  const activeQuestionIdRef = useRef(currentQuestion.id);
+  const questionEnteredAtRef = useRef(startedAtMs);
   const answersRef = useRef(answers);
   const onSubmitRef = useRef(onSubmit);
+
+  useEffect(() => {
+    const initial: Record<string, number> = {};
+    questions.forEach((q) => {
+      initial[q.id] = q.savedState?.timeSpentSeconds ?? 0;
+    });
+    timeSpentRef.current = initial;
+  }, [questions]);
 
   useEffect(() => {
     answersRef.current = answers;
     onSubmitRef.current = onSubmit;
   }, [answers, onSubmit]);
 
-  const handleAutoSubmit = useCallback(() => {
-    onSubmitRef.current(answersRef.current, totalSeconds);
-  }, [totalSeconds]);
+  const flushActiveQuestionTime = useCallback(() => {
+    const now = Date.now();
+    const elapsed = Math.max(0, Math.floor((now - questionEnteredAtRef.current) / 1000));
+    const qId = activeQuestionIdRef.current;
+    const nextTotal = (timeSpentRef.current[qId] ?? 0) + elapsed;
+    timeSpentRef.current[qId] = nextTotal;
+    questionEnteredAtRef.current = now;
+    return nextTotal;
+  }, []);
 
-  const { secondsRemaining, isLowTime, isSubmittedRef, markSubmitted } = useDemoTestTimer({
-    totalSeconds,
-    currentQuestionId: currentQuestion.id,
-    setAnswers,
-    onAutoSubmit: handleAutoSubmit,
-  });
+  useEffect(() => {
+    if (activeQuestionIdRef.current !== currentQuestion.id) {
+      flushActiveQuestionTime();
+      activeQuestionIdRef.current = currentQuestion.id;
+      questionEnteredAtRef.current = Date.now();
+    }
+  }, [currentQuestion.id, flushActiveQuestionTime]);
+
+  const buildSubmissionAnswers = useCallback(() => {
+    flushActiveQuestionTime();
+    const merged: Record<string, UserAnswerRecord> = {};
+    for (const [qId, rec] of Object.entries(answersRef.current)) {
+      merged[qId] = {
+        ...rec,
+        timeSpentSeconds: timeSpentRef.current[qId] ?? rec.timeSpentSeconds ?? 0,
+      };
+    }
+    return merged;
+  }, [flushActiveQuestionTime]);
+
+  const handleAutoSubmit = useCallback(() => {
+    onSubmitRef.current(buildSubmissionAnswers(), totalSeconds);
+  }, [buildSubmissionAnswers, totalSeconds]);
 
   const markVisited = useCallback(
     (targetIndex: number) => {
@@ -236,12 +274,18 @@ export function DemoTestRunner({
     isSubmitDialogOpen,
   ]);
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     if (isSubmittedRef.current) return;
-    markSubmitted();
+    isSubmittedRef.current = true;
     setIsSubmitDialogOpen(false);
-    const elapsed = Math.max(0, totalSeconds - secondsRemaining);
-    onSubmit(answersRef.current, elapsed);
+    const elapsed = Math.min(
+      totalSeconds,
+      Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
+    );
+    const result = await onSubmit(buildSubmissionAnswers(), elapsed);
+    if (result === false) {
+      isSubmittedRef.current = false;
+    }
   };
 
   // Compute status for palette
@@ -261,13 +305,15 @@ export function DemoTestRunner({
   const progressPercent = Math.round((attemptedCount / questions.length) * 100);
 
   return (
-    <div className="flex flex-col h-screen w-full bg-slate-100 font-sans text-slate-900 select-none overflow-hidden">
+    <div className="flex flex-col h-dvh w-full bg-slate-100 font-sans text-slate-900 select-none overflow-hidden">
       {/* 01. EXAMINATION TOP CONTROL BAR */}
       <DemoTestHeader
         code={testPackage.code}
         title={testPackage.title}
-        secondsRemaining={secondsRemaining}
-        isLowTime={isLowTime}
+        totalSeconds={totalSeconds}
+        startedAtMs={startedAtMs}
+        isSubmittedRef={isSubmittedRef}
+        onAutoSubmit={handleAutoSubmit}
         langMode={langMode}
         onLangChange={setLangMode}
         isFullscreen={isFullscreen}
@@ -291,7 +337,7 @@ export function DemoTestRunner({
           }`}
         >
           <span>All Subjects</span>
-          <span className="rounded-full bg-slate-700/50 px-1.5 py-0.2 font-mono text-2xs text-white">
+          <span className="rounded-full bg-slate-700/50 px-1.5 py-0.5 font-mono text-2xs text-white">
             {questions.length}
           </span>
         </button>
@@ -310,7 +356,13 @@ export function DemoTestRunner({
               }`}
             >
               <span>{sub.name}</span>
-              <span className="rounded-full bg-slate-200 px-1.5 py-0.2 font-mono text-2xs">
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-2xs ${
+                  isSelected
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
                 {sub.count}
               </span>
             </button>
@@ -372,7 +424,8 @@ export function DemoTestRunner({
         answeredCount={attemptedCount}
         unattemptedCount={remainingCount}
         markedCount={summaryCounts.marked}
-        secondsRemaining={secondsRemaining}
+        totalSeconds={totalSeconds}
+        startedAtMs={startedAtMs}
         onConfirmSubmit={handleConfirmSubmit}
       />
 

@@ -36,7 +36,7 @@ export function ResultsLeaderboardTable({
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-      <div className="border-b border-slate-200 bg-[#fbfbfa] p-5 sm:px-7">
+      <div className="border-b border-slate-200 bg-surface-soft p-5 sm:px-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export function ResultsLeaderboardTable({
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50/70 text-3xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
               <th className="px-5 py-3.5">Rank</th>
               <th className="px-5 py-3.5">Student ID &amp; Name</th>
@@ -208,7 +208,7 @@ export function ResultsLeaderboardTable({
       </div>
 
       {totalFilteredCount > 0 && (
-        <div className="border-t border-slate-200 bg-[#fbfbfa] px-5 py-3.5">
+        <div className="border-t border-slate-200 bg-surface-soft px-5 py-3.5">
           <TablePagination
             page={page}
             pageSize={pageSize}

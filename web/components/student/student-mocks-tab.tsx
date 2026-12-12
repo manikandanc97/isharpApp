@@ -1,21 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-  Award,
-  BookCheck,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  FileQuestion,
-  Info,
-  Play,
-  RotateCcw,
-  ShieldCheck,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { BookCheck, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -25,12 +12,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TablePagination } from "@/components/shared/data-display/table-pagination";
+import { EmptyState } from "@/components/shared/feedback/empty-state";
 import { SearchInput } from "@/components/shared/inputs/search-input";
-import { formatDate } from "./student-helpers";
+import { StudentMockCard } from "./student-mock-card";
 import {
   DEFAULT_MOCK_PAGE_SIZE,
   filterMockTests,
-  formatMockMarkingLabel,
   matchesCategoryBucket,
   MOCK_PAGE_SIZE_OPTIONS,
   paginateItems,
@@ -39,14 +26,6 @@ import {
   type TestStatusFilter,
 } from "./student-mocks-utils";
 import type { StudentPortalData, TabId } from "./student-types";
-
-const MockInstructionsDialog = dynamic(
-  () =>
-    import("./student-mock-instructions-dialog").then(
-      (m) => m.MockInstructionsDialog,
-    ),
-  { ssr: false },
-);
 
 const CATEGORY_OPTIONS = [
   { id: "CHAPTERWISE", label: "Chapterwise Test" },
@@ -67,11 +46,24 @@ const STATUS_OPTIONS: Array<{ value: TestStatusFilter; label: string }> = [
 interface StudentMocksTabProps {
   data: StudentPortalData;
   onTabChange?: (tab: TabId) => void;
+  onOpenMockDetails: (mock: MockTestItem) => void;
 }
 
-export function StudentMocksTab({ data, onTabChange }: StudentMocksTabProps) {
+export function StudentMocksTab({
+  data,
+  onTabChange,
+  onOpenMockDetails,
+}: StudentMocksTabProps) {
   const router = useRouter();
   const topSectionRef = useRef<HTMLElement | null>(null);
+
+  const recentResultAttemptMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of data.analytics?.recentResults ?? []) {
+      map.set(item.testCode, item.attemptId);
+    }
+    return map;
+  }, [data.analytics?.recentResults]);
 
   const [selectedCategory, setSelectedCategory] =
     useState<TestCategoryBucket>("ALL");
@@ -80,9 +72,6 @@ export function StudentMocksTab({ data, onTabChange }: StudentMocksTabProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_MOCK_PAGE_SIZE);
-
-  const [selectedMock, setSelectedMock] = useState<MockTestItem | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
 
   const categoryCounts = useMemo(
     () => ({
@@ -156,8 +145,7 @@ export function StudentMocksTab({ data, onTabChange }: StudentMocksTabProps) {
   };
 
   const handleOpenInstructions = (mock: MockTestItem) => {
-    setSelectedMock(mock);
-    setDialogOpen(true);
+    onOpenMockDetails(mock);
   };
 
   return (
@@ -282,179 +270,42 @@ export function StudentMocksTab({ data, onTabChange }: StudentMocksTabProps) {
       {/* Tests List */}
       {paginated.items.length > 0 ? (
         <ul className="space-y-4">
-          {paginated.items.map((mock) => {
-            const isCompleted =
-              mock.availabilityStatus === "COMPLETED" &&
-              Boolean(mock.latestResult);
-            const isUpcoming = mock.availabilityStatus === "UPCOMING";
-            const isExpired = mock.availabilityStatus === "EXPIRED";
-
-            return (
-              <li key={mock.id}>
-                <article className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-all hover:border-slate-300 hover:shadow-card sm:p-6">
-                  <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {mock.categoryName && (
-                          <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-brand-blue">
-                            {mock.categoryName}
-                          </span>
-                        )}
-                        <span className="rounded-md bg-brand-red/10 px-2.5 py-0.5 font-mono text-xs font-bold text-brand-red">
-                          {mock.code}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className={
-                            mock.activeAttemptId
-                              ? "border-amber-200 bg-amber-50 text-amber-800 text-3xs font-semibold"
-                              : isCompleted
-                                ? "border-slate-200 bg-slate-100 text-slate-700 text-3xs font-semibold"
-                                : isUpcoming || isExpired
-                                  ? "border-slate-200 bg-slate-50 text-slate-500 text-3xs font-semibold"
-                                  : "border-emerald-200 bg-emerald-50 text-emerald-800 text-3xs font-semibold"
-                          }
-                        >
-                          {mock.activeAttemptId
-                            ? "IN PROGRESS"
-                            : mock.availabilityStatus || "LIVE"}
-                        </Badge>
-                        {mock.scheduledAt && (
-                          <span className="flex items-center gap-1 text-xs font-medium text-slate-400">
-                            <Calendar className="size-3" />
-                            {formatDate(mock.scheduledAt)}
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="text-lg font-bold text-slate-900">
-                        {mock.title}
-                      </h3>
-
-                      {mock.description && (
-                        <p className="max-w-3xl text-xs leading-relaxed text-slate-600 sm:text-sm">
-                          {mock.description}
-                        </p>
-                      )}
-
-                      {/* Subjects & Metric Pills */}
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                        {mock.subjects &&
-                          mock.subjects.length > 0 &&
-                          mock.subjects.map((sub) => (
-                            <span
-                              key={sub.code}
-                              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
-                            >
-                              {sub.name} ({sub.questionCount})
-                            </span>
-                          ))}
-                        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1 font-medium text-slate-700">
-                          <FileQuestion className="size-3.5 text-purple-600" />
-                          <span>{mock.questionCount} Questions</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1 font-medium text-slate-700">
-                          <Clock className="size-3.5 text-brand-blue" />
-                          <span>{mock.durationMinutes} Minutes</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1 font-medium text-slate-700">
-                          <Award className="size-3.5 text-emerald-600" />
-                          <span>{mock.totalMarks} Total Marks</span>
-                        </div>
-                        {mock.latestResult ? (
-                          <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 font-bold text-emerald-800">
-                            <CheckCircle2 className="size-3.5" />
-                            <span>
-                              Score: {mock.latestResult.score}/
-                              {mock.latestResult.maxMarks} (
-                              {Math.round(mock.latestResult.percentage)}%)
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1 font-medium text-slate-600">
-                            <ShieldCheck className="size-3.5 text-slate-400" />
-                            <span>{formatMockMarkingLabel(mock)}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:w-44 lg:flex-col">
-                      {mock.activeAttemptId ? (
-                        <Button
-                          type="button"
-                          onClick={() =>
-                            router.push(`/exam/${mock.activeAttemptId}`)
-                          }
-                          className="w-full cursor-pointer justify-center rounded-full bg-amber-600 px-5 py-2.5 text-xs font-semibold text-white shadow-primary transition hover:bg-amber-700 active:scale-95 sm:w-auto lg:w-full sm:text-sm"
-                        >
-                          <Play className="mr-1.5 size-4 fill-white" />
-                          <span>Resume Test</span>
-                        </Button>
-                      ) : isCompleted ? (
-                        <Button
-                          type="button"
-                          onClick={() => handleOpenInstructions(mock)}
-                          className="w-full cursor-pointer justify-center rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-primary transition hover:bg-emerald-700 active:scale-95 sm:w-auto lg:w-full sm:text-sm"
-                        >
-                          <CheckCircle2 className="mr-1.5 size-4" />
-                          <span>View Result</span>
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          disabled={isUpcoming || isExpired}
-                          onClick={() => handleOpenInstructions(mock)}
-                          className="w-full cursor-pointer justify-center rounded-full bg-brand-red px-5 py-2.5 text-xs font-semibold text-white shadow-primary transition hover:bg-brand-red-hover active:scale-95 disabled:opacity-50 sm:w-auto lg:w-full sm:text-sm"
-                        >
-                          <Play className="mr-1.5 size-4 fill-white" />
-                          <span>
-                            {isUpcoming
-                              ? "Upcoming"
-                              : isExpired
-                                ? "Expired"
-                                : "Start Test"}
-                          </span>
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenInstructions(mock)}
-                        className="w-full justify-center rounded-full border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto lg:w-full"
-                      >
-                        <Info className="mr-1 size-3.5 text-brand-blue" />
-                        <span>View Guidelines</span>
-                      </Button>
-                    </div>
-                  </div>
-                </article>
-              </li>
-            );
-          })}
+          {paginated.items.map((mock) => (
+            <StudentMockCard
+              key={mock.id}
+              mock={mock}
+              releasedAttemptId={
+                mock.latestResult
+                  ? (recentResultAttemptMap.get(mock.code) ?? null)
+                  : null
+              }
+              onResume={(attemptId) => router.push(`/exam/${attemptId}`)}
+              onViewResult={(attemptId) => router.push(`/exam/${attemptId}`)}
+              onOpenAnalytics={
+                onTabChange ? () => onTabChange("analytics") : undefined
+              }
+              onOpenInstructions={handleOpenInstructions}
+            />
+          ))}
         </ul>
       ) : (
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <BookCheck className="mx-auto size-10 text-slate-400" />
-          <h3 className="mt-3 text-base font-bold text-slate-800">
-            No tests found
-          </h3>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-            No active tests match your selected category, status, or search
-            query.
-          </p>
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              onClick={handleResetFilters}
-              className="mt-4 rounded-full bg-brand-blue px-5 text-xs font-semibold text-white hover:bg-brand-blue-hover"
-            >
-              Clear Filters
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={<BookCheck className="size-10 text-slate-400" aria-hidden="true" />}
+          text="No tests found"
+          description="No active tests match your selected category, status, or search query."
+          action={
+            hasActiveFilters ? (
+              <Button
+                type="button"
+                onClick={handleResetFilters}
+                className="rounded-full bg-brand-blue px-5 text-xs font-semibold text-white hover:bg-brand-blue-hover"
+              >
+                Clear Filters
+              </Button>
+            ) : undefined
+          }
+          className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center text-base font-bold text-slate-800"
+        />
       )}
 
       {/* Pagination */}
@@ -470,15 +321,6 @@ export function StudentMocksTab({ data, onTabChange }: StudentMocksTabProps) {
             unitLabel="tests"
           />
         </div>
-      )}
-
-      {/* Guidelines Modal */}
-      {dialogOpen && (
-        <MockInstructionsDialog
-          mock={selectedMock}
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-        />
       )}
     </div>
   );

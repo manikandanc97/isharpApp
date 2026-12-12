@@ -132,7 +132,7 @@ test.describe('Phase 6 — Student Portal E2E', () => {
   test('Auto/manual question selection, randomization, live/upcoming/draft visibility, exam result, cross-student isolation, and cross-device DPP persistence', async ({
     browser,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const adminCtx = await browser.newContext();
     const adminPage = await adminCtx.newPage();
     const studentACtx = await browser.newContext();

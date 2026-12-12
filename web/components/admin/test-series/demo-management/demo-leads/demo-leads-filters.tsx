@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { DateRange } from "react-day-picker";
 import { CalendarIcon, X } from "lucide-react";
 import { SearchInput } from "@/components/shared/inputs/search-input";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
   PopoverContent,
@@ -18,6 +18,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatLeadDate } from "./demo-leads.types";
+
+const Calendar = dynamic(
+  () => import("@/components/ui/calendar").then((m) => m.Calendar),
+  { ssr: false },
+);
 
 interface DemoLeadsFiltersProps {
   query: string;
@@ -74,38 +79,30 @@ export function DemoLeadsFilters({
         />
 
         <Popover open={datePopoverOpen} onOpenChange={onDatePopoverOpenChange}>
-          <PopoverTrigger
-            className={`flex h-9 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 ${
-              dateRange?.from
-                ? "border-indigo-300 bg-indigo-50/50 text-indigo-700"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <span className="flex items-center gap-2 truncate">
-              <CalendarIcon className="size-3.5 shrink-0 opacity-70" />
-              <span className="truncate">{dateFilterLabel}</span>
-            </span>
+          <div className="relative flex items-center">
+            <PopoverTrigger
+              className={`flex h-9 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 ${
+                dateRange?.from
+                  ? "border-indigo-300 bg-indigo-50/50 pr-8 text-indigo-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <CalendarIcon className="size-3.5 shrink-0 opacity-70" />
+                <span className="truncate">{dateFilterLabel}</span>
+              </span>
+            </PopoverTrigger>
             {dateRange?.from && (
-              <span
-                role="button"
-                tabIndex={0}
+              <button
+                type="button"
                 aria-label="Clear date filter"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDateRangeChange(undefined);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.stopPropagation();
-                    onDateRangeChange(undefined);
-                  }
-                }}
-                className="rounded p-0.5 hover:bg-indigo-100"
+                onClick={() => onDateRangeChange(undefined)}
+                className="absolute right-2 rounded p-0.5 text-indigo-700 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <X className="size-3" />
-              </span>
+              </button>
             )}
-          </PopoverTrigger>
+          </div>
           <PopoverContent align="start" className="w-auto p-0">
             <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-3 py-2">
               <button
@@ -142,12 +139,14 @@ export function DemoLeadsFilters({
                 </button>
               )}
             </div>
-            <Calendar
-              mode="range"
-              selected={dateRange}
-              onSelect={(range) => onDateRangeChange(range)}
-              numberOfMonths={1}
-            />
+            {datePopoverOpen && (
+              <Calendar
+                mode="range"
+                selected={dateRange}
+                onSelect={(range) => onDateRangeChange(range)}
+                numberOfMonths={1}
+              />
+            )}
           </PopoverContent>
         </Popover>
 

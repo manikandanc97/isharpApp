@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, LoaderCircle, Pencil, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -73,7 +74,7 @@ export function StudentProfileDialog({
             Display Name
             <div className="relative mt-1.5">
               <Pencil className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
+              <Input
                 value={profileName}
                 onChange={(event) => setProfileName(event.target.value)}
                 onKeyDown={(event) => {
@@ -81,7 +82,7 @@ export function StudentProfileDialog({
                 }}
                 maxLength={150}
                 autoComplete="name"
-                className="h-11 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-3 text-xs sm:text-sm font-semibold text-slate-900 outline-none transition focus:border-brand-red focus:ring-2 focus:ring-brand-red/10"
+                className="h-11 rounded-2xl border-slate-200 bg-white pl-10 pr-3 text-xs sm:text-sm font-semibold text-slate-900 focus-visible:border-brand-red focus-visible:ring-2 focus-visible:ring-brand-red/10"
               />
             </div>
           </label>
@@ -95,7 +96,8 @@ export function StudentProfileDialog({
                 <button
                   type="button"
                   onClick={handleCopyId}
-                  className="rounded p-1 text-slate-400 hover:text-slate-700"
+                  aria-label="Copy Student ID"
+                  className="rounded p-1 text-slate-500 hover:text-slate-700"
                   title="Copy Student ID"
                 >
                   {copiedId ? (

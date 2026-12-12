@@ -180,7 +180,7 @@ export function StudentOverviewStatGrid({
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <span className="text-3xs font-bold uppercase tracking-wider text-slate-500">
                   {card.label}
                 </span>
                 <div
@@ -196,7 +196,7 @@ export function StudentOverviewStatGrid({
                 </p>
                 {card.badgeText && (
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${card.badgeClass}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-3xs font-semibold ${card.badgeClass}`}
                   >
                     {card.pulseDot && (
                       <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
