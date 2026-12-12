@@ -1,9 +1,12 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { BrandLogo } from "@/components/brand-logo";
 
 export function DemoTestOtpSkeleton() {
   return (
-    <div className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 select-none antialiased animate-pulse">
+    <SkeletonStatus
+      label="Loading demo test verification"
+      className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 select-none antialiased"
+    >
       <header className="sticky top-0 z-40 shrink-0 border-b border-slate-200 bg-white/95 px-4 sm:px-8 py-3 shadow-xs">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -35,13 +38,16 @@ export function DemoTestOtpSkeleton() {
           </div>
         </div>
       </main>
-    </div>
+    </SkeletonStatus>
   );
 }
 
 export function DemoTestScreenSkeleton() {
   return (
-    <div className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 select-none antialiased animate-pulse">
+    <SkeletonStatus
+      label="Loading demo test lobby"
+      className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 select-none antialiased"
+    >
       {/* Top Header */}
       <header className="sticky top-0 z-40 shrink-0 border-b border-slate-200 bg-white/95 px-4 sm:px-8 py-3 shadow-xs">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
@@ -99,13 +105,13 @@ export function DemoTestScreenSkeleton() {
           </div>
         </div>
       </main>
-    </div>
+    </SkeletonStatus>
   );
 }
 
 export function DemoTestDialogSkeleton() {
   return (
-    <div className="flex flex-col h-full max-h-[92vh] overflow-y-auto animate-pulse">
+    <div className="flex flex-col h-full max-h-[92vh] overflow-y-auto" aria-busy="true">
       {/* Header Strip */}
       <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 sm:px-8 bg-slate-50/60">
         <div className="space-y-2">

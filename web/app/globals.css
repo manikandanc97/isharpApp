@@ -539,3 +539,14 @@
     transform: scaleX(1) !important;
   }
 }
+
+@media (forced-colors: active) {
+  [data-slot="skeleton"] {
+    forced-color-adjust: none;
+    background-color: GrayText;
+  }
+
+  [data-slot="skeleton"][data-shimmer="true"]::after {
+    display: none;
+  }
+}

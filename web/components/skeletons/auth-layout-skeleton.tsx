@@ -5,13 +5,24 @@ import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 type AuthSkeletonType = "login" | "register" | "admin";
 
 function HeaderSkeleton({ type }: { type: AuthSkeletonType }) {
+  const isRegister = type === "register";
   return (
     <header className="sticky top-0 z-50 shrink-0 border-b border-slate-200/80 bg-white/85 shadow-xs backdrop-blur-xl">
+      {isRegister && (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-brand-red"
+          aria-hidden="true"
+        />
+      )}
       <div className="layout-container flex h-(--layout-site-header-height) items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 sm:gap-4">
           <BrandLogo priority className="h-8.5 w-auto sm:h-9.5" />
-          <span className="hidden h-5 w-px bg-slate-200 sm:block" />
-          <Skeleton className="hidden h-7 w-44 rounded-full lg:block" />
+          {!isRegister && (
+            <>
+              <span className="hidden h-5 w-px bg-slate-200 sm:block" />
+              <Skeleton className="hidden h-7 w-44 rounded-full lg:block" />
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2.5">
           <Skeleton className="h-4 w-24 rounded-full" />
@@ -155,8 +166,10 @@ export function AuthLayoutSkeleton({ type = "login" }: { type?: AuthSkeletonType
       <HeaderSkeleton type={type} />
       <main className="relative flex min-h-0 flex-1 items-center py-5 sm:py-6 lg:py-7">
         <div
-          className={`layout-container relative grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-layout) lg:grid-cols-12 lg:gap-10 ${
-            isRegister ? "" : "xl:gap-14"
+          className={`layout-container relative grid grid-cols-[minmax(0,1fr)] gap-(--space-layout) lg:grid-cols-12 ${
+            isRegister
+              ? "gap-8 lg:items-start"
+              : "items-center lg:gap-10 xl:gap-14"
           }`}
         >
           <PresentationSkeleton type={type} />

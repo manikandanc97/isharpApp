@@ -4,8 +4,6 @@ import type { StudentFilterCategory } from "./student-search-utils";
 export interface StudentSearchBarProps {
   query: string;
   onQueryChange: (query: string) => void;
-  showingCount: number;
-  totalFilteredCount: number;
   studentType: StudentFilterCategory;
   onStudentTypeChange: (type: StudentFilterCategory) => void;
 }
@@ -15,29 +13,18 @@ const CATEGORIES: StudentFilterCategory[] = ["ALL", "INTERNAL", "EXTERNAL"];
 export function StudentSearchBar({
   query,
   onQueryChange,
-  showingCount,
-  totalFilteredCount,
   studentType,
   onStudentTypeChange,
 }: StudentSearchBarProps) {
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          value={query}
-          onChange={onQueryChange}
-          placeholder="Search name or student ID…"
-        />
-        <span className="text-xs font-semibold text-slate-500">
-          Showing{" "}
-          <span className="font-semibold text-slate-800">
-            {showingCount}
-          </span>{" "}
-          of {totalFilteredCount} students
-        </span>
-      </div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <SearchInput
+        value={query}
+        onChange={onQueryChange}
+        placeholder="Search name or student ID…"
+      />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
         {CATEGORIES.map((type) => (
           <button
             key={type}

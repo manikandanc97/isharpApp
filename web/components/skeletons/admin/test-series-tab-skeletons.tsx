@@ -21,7 +21,7 @@ function FieldSkeleton({ wide = false }: { wide?: boolean }) {
 
 export function LoginDemoControlSkeleton() {
   return (
-    <div className="space-y-5 animate-pulse" aria-hidden="true">
+    <div className="space-y-5" aria-hidden="true">
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <Skeleton className="size-11 shrink-0 rounded-xl bg-indigo-100/80" />
@@ -92,7 +92,7 @@ export function LoginDemoControlSkeleton() {
 
 export function MockTestsTabSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse" aria-hidden="true">
+    <div className="space-y-6" aria-hidden="true">
       <div className="grid gap-4 sm:grid-cols-3">
         {skeletonItems(3).map((item) => (
           <div key={item} className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">

@@ -151,8 +151,6 @@ export function StudentsSection({
       <StudentSearchBar
         query={query}
         onQueryChange={setQuery}
-        showingCount={paginatedEntries.length}
-        totalFilteredCount={filtered.length}
         studentType={studentType}
         onStudentTypeChange={setStudentType}
       />

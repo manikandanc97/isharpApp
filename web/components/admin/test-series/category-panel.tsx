@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { SearchInput } from "@/components/shared/inputs/search-input";
 import { Button } from "@/components/ui/button";
 import {
   CategoryFormDialog,
@@ -36,6 +37,18 @@ export function CategoryPanel({
   const [moveTargetId, setMoveTargetId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredCategories = useMemo(
+    () =>
+      normalizedQuery
+        ? categories.filter((cat) =>
+            cat.name.toLowerCase().includes(normalizedQuery),
+          )
+        : categories,
+    [categories, normalizedQuery],
+  );
 
   const handleOpenAdd = () => {
     setNewName("");
@@ -139,8 +152,10 @@ export function CategoryPanel({
           <h2 className="truncate text-sm font-bold text-slate-900">
             Categories
           </h2>
-          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-            {categories.length}
+          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+            {normalizedQuery
+              ? `${filteredCategories.length}/${categories.length}`
+              : categories.length}
           </span>
         </div>
         <Button
@@ -154,13 +169,28 @@ export function CategoryPanel({
         </Button>
       </div>
 
+      <div className="border-b border-slate-100 bg-slate-50/40 px-3 py-2">
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search categories..."
+          ariaLabel="Search categories"
+          className="relative w-full"
+          inputClassName="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder-slate-400 outline-none transition focus:border-brand-blue"
+        />
+      </div>
+
       <div className="space-y-1 overflow-y-auto p-2">
         {categories.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-slate-500">
             No categories yet. Add your first category to begin.
           </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="px-3 py-6 text-center text-xs text-slate-500">
+            No matching categories found.
+          </div>
         ) : (
-          categories.map((cat) => {
+          filteredCategories.map((cat) => {
             const isSelected = cat.id === selectedCategoryId;
             return (
               <div

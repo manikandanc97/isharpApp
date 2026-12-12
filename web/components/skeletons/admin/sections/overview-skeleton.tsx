@@ -15,33 +15,28 @@ function PanelHeader({ action = false }: { action?: boolean }) {
 
 export function OverviewSkeleton() {
   return (
-    <div className="animate-pulse space-y-7">
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-7">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="max-w-xl space-y-2">
-            <Skeleton className="h-6 w-48 rounded-full bg-rose-100/80" />
-            <Skeleton className="h-8 w-80 max-w-full rounded-lg" />
-            <SkeletonLines widths={["w-full", "w-4/5"]} />
-          </div>
-          <Skeleton className="h-10 w-52 rounded-full bg-brand-red/30" />
-        </div>
-      </section>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-3 w-32 bg-blue-100/80" />
+        <Skeleton className="h-7 w-36 rounded-lg" />
+        <Skeleton className="h-3.5 w-80 max-w-full" />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {skeletonItems(4).map((item) => (
           <div
             key={item}
-            className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
+            className="rounded-2xl border border-slate-200/80 bg-white p-4.5 shadow-xs sm:p-5"
           >
             <div className="flex items-start justify-between">
               <SkeletonLines
-                widths={["w-24", "w-16"]}
-                lineClassName="first:h-3 last:h-8"
+                widths={["w-28", "w-14"]}
+                lineClassName="first:h-3 last:h-7"
               />
-              <Skeleton className="size-11 rounded-xl bg-slate-100" />
+              <Skeleton className="size-9 rounded-xl bg-slate-100" />
             </div>
             <div className="mt-4 flex items-center gap-2">
-              <Skeleton className="h-4 w-20 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
               <Skeleton className="h-3 w-24" />
             </div>
           </div>
@@ -106,7 +101,7 @@ export function StudentsSkeleton() {
   const columns = ["w-16", "w-20", "w-12", "w-20", "w-18", "w-14", "w-16"];
 
   return (
-    <section className="animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <SkeletonLines
           widths={["w-40", "w-96 max-w-full"]}
@@ -144,83 +139,87 @@ export function StudentsSkeleton() {
   );
 }
 
-function CourseRowSkeleton() {
-  return (
-    <article className="grid gap-5 rounded-xl border border-slate-200 p-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.85fr)_auto] lg:items-center lg:p-6">
-      <div className="flex gap-4">
-        <Skeleton className="size-12 shrink-0 rounded-xl bg-indigo-100/70" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex gap-2">
-            <Skeleton className="h-5 w-16" />
-            <Skeleton className="h-5 w-24 rounded-full" />
-          </div>
-          <Skeleton className="h-5 w-3/4" />
-          <Skeleton className="h-3 w-full" />
-        </div>
-      </div>
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-        <div className="flex justify-between">
-          <Skeleton className="h-3 w-28" />
-          <Skeleton className="h-3 w-16" />
-        </div>
-        <div className="mt-3 flex gap-2">
-          <Skeleton className="h-6 w-20 bg-white" />
-          <Skeleton className="h-6 w-24 bg-white" />
-        </div>
-      </div>
-      <SkeletonLines
-        widths={["w-8", "w-16"]}
-        lineClassName="first:h-5 last:h-3"
-      />
-    </article>
-  );
-}
-
 export function CoursesSkeleton() {
   return (
-    <div className="animate-pulse space-y-8">
-      <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-        <div className="border-b border-slate-200 bg-[#fbfbfa] px-5 py-7 sm:px-7 lg:px-8">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-            <div className="max-w-2xl space-y-2">
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-8 w-72 max-w-full" />
-              <Skeleton className="h-3.5 w-full max-w-xl" />
-            </div>
-            <Skeleton className="h-10 w-36 rounded-full bg-brand-red/30" />
+    <div className="space-y-6">
+      {/* Top Breadcrumb & Course Header Card */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-64 bg-indigo-100/80" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Skeleton className="h-6 w-20 rounded-lg bg-indigo-100/80" />
+            <Skeleton className="h-7 w-72 max-w-full rounded-lg" />
           </div>
+          <Skeleton className="h-3.5 w-96 max-w-full" />
         </div>
+      </div>
 
-        <div className="grid border-b border-slate-200 sm:grid-cols-2 xl:grid-cols-4">
-          {skeletonItems(4).map((item) => (
-            <div
-              key={item}
-              className="flex items-center gap-3 border-slate-100 px-5 py-4 sm:border-l"
-            >
-              <Skeleton className="size-10 rounded-lg" />
-              <SkeletonLines
-                widths={["w-12", "w-24"]}
-                lineClassName="first:h-6 last:h-3"
-              />
+      {/* Curriculum Coverage Summary Cards */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {skeletonItems(4).map((item) => (
+          <div
+            key={item}
+            className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-2xs"
+          >
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-5 w-12 rounded-md" />
             </div>
-          ))}
-        </div>
-
-        <div className="p-5 sm:p-7">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center">
-            <SkeletonLines
-              widths={["w-32", "w-44"]}
-              lineClassName="first:h-5 last:h-3"
-            />
-            <Skeleton className="h-10 w-full rounded-lg sm:w-80" />
+            <Skeleton className="mt-2.5 h-7 w-14 rounded-lg" />
+            <Skeleton className="mt-2.5 h-1.5 w-full rounded-full" />
           </div>
-          <div className="mt-5 space-y-3">
-            {skeletonItems(4).map((item) => (
-              <CourseRowSkeleton key={item} />
+        ))}
+      </div>
+
+      {/* 70/30 Split-Panel Layout matching CurriculumWorkspace */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-10">
+        {/* Left 70%: ChapterTable */}
+        <section className="order-1 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-7">
+          <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <SkeletonLines widths={["w-44", "w-60 max-w-full"]} />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-44 rounded-lg" />
+              <Skeleton className="h-9 w-32 rounded-full bg-brand-red/30" />
+            </div>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {skeletonItems(5).map((row) => (
+              <div
+                key={row}
+                className="flex items-center justify-between gap-4 px-5 py-3.5"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-7 rounded-lg" />
+                  <SkeletonLines widths={["w-48", "w-28"]} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="size-7 rounded-lg" />
+                </div>
+              </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* Right 30%: SubjectPanel */}
+        <aside className="order-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <SkeletonLines widths={["w-28", "w-36"]} />
+            <Skeleton className="h-8 w-24 rounded-full" />
+          </div>
+          <div className="mt-4 space-y-2.5">
+            {skeletonItems(4).map((sub) => (
+              <div
+                key={sub}
+                className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5"
+              >
+                <SkeletonLines widths={["w-28", "w-20"]} />
+                <Skeleton className="h-5 w-12 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

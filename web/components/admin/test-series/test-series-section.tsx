@@ -33,7 +33,7 @@ export function TestSeriesSection({
   const vm = useTestSeriesSection({ onNotice, onError });
 
   if (vm.initialLoading) {
-    return <AdminWorkspaceContentSkeleton />;
+    return <AdminWorkspaceContentSkeleton section="test-series" />;
   }
 
   return (

@@ -102,29 +102,49 @@ export function HeroSkeleton() {
 
 export function FooterSkeleton() {
   return (
-    <footer className="border-t border-slate-800 bg-slate-950">
-      <div className="border-b border-slate-800 bg-slate-900/50">
-        <div className="layout-container flex justify-between gap-4 py-5">
-          <Skeleton className="h-9 w-64 max-w-[60%] bg-slate-800" />
-          <Skeleton className="h-7 w-44 rounded-full bg-slate-800" />
+    <footer className="relative overflow-hidden border-t border-slate-200/90 bg-surface-subtle text-slate-700">
+      <div className="border-b border-blue-900/30 bg-gradient-to-r from-[#141b4e] via-brand-blue to-[#141b4e]">
+        <div className="layout-container flex flex-col items-center justify-between gap-4 py-3.5 md:flex-row">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8.5 shrink-0 rounded-xl bg-white/15" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-72 max-w-[65vw] bg-white/25" />
+              <Skeleton className="h-3 w-40 bg-white/15" />
+            </div>
+          </div>
+          <Skeleton className="h-7 w-56 rounded-full bg-white/15" />
         </div>
       </div>
-      <div className="layout-container grid gap-10 py-(--space-layout) sm:grid-cols-2 lg:grid-cols-5">
-        <div className="space-y-3 lg:col-span-2">
-          <Skeleton className="h-12 w-32 bg-white/15" />
-          <SkeletonLines
-            lineClassName="h-3 bg-slate-800"
-            widths={["w-full", "w-4/5"]}
-          />
-        </div>
-        {skeletonItems(3).map((column) => (
-          <div key={column} className="space-y-3">
-            <Skeleton className="h-4 w-24 bg-slate-700" />
-            {skeletonItems(4).map((item) => (
-              <Skeleton key={item} className="h-3 w-28 bg-slate-800" />
-            ))}
+      <div className="layout-container py-(--space-layout)">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-2">
+            <Skeleton className="h-10 w-32 rounded-lg" />
+            <SkeletonLines
+              lineClassName="h-3"
+              widths={["w-full max-w-sm", "w-4/5 max-w-xs", "w-3/5 max-w-xs"]}
+            />
+            <div className="space-y-2.5 pt-1">
+              <Skeleton className="h-3.5 w-60" />
+              <Skeleton className="h-3.5 w-48" />
+              <Skeleton className="h-3.5 w-72 max-w-full" />
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-slate-200/90 pt-3">
+              <Skeleton className="h-6 w-24 rounded-full bg-white" />
+              <Skeleton className="h-6 w-28 rounded-full bg-white" />
+              <Skeleton className="h-6 w-24 rounded-full bg-white" />
+            </div>
           </div>
-        ))}
+          {skeletonItems(3).map((column) => (
+            <div key={column} className="space-y-3">
+              <Skeleton className="h-3.5 w-28" />
+              <div className="space-y-2">
+                {skeletonItems(4).map((item) => (
+                  <Skeleton key={item} className="h-3 w-32" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </footer>
   );
