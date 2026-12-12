@@ -41,7 +41,7 @@ export function FeatureSlideItem({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide uppercase transition-colors duration-300",
                 feature.accent === "red"
-                  ? "bg-brand-red/10 text-brand-red border border-brand-red/20"
+                  ? "bg-brand-red/10 text-brand-red-hover border border-brand-red/20"
                   : "bg-brand-blue/10 text-brand-blue border border-brand-blue/20",
               )}
             >
@@ -49,7 +49,7 @@ export function FeatureSlideItem({
               {feature.category}
             </span>
 
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-slate-600">
               Phase {feature.number} of 04
             </span>
           </div>
@@ -156,13 +156,13 @@ export function FeatureSlideItem({
               </span>
             </div>
 
-            <span className="text-xs font-mono font-medium text-white/80 bg-black/45 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/10">
+            <span className="text-xs font-mono font-medium text-white bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
               IS-{feature.id.toUpperCase()}
             </span>
           </div>
 
           {/* Bottom glassmorphic showcase banner */}
-          <div className="absolute bottom-3 left-3 right-3 rounded-xl border border-white/15 bg-white/10 p-2.5 sm:p-3 backdrop-blur-xl shadow-lg text-white">
+          <div className="absolute bottom-3 left-3 right-3 rounded-xl border border-white/20 bg-slate-950/70 p-2.5 sm:p-3 backdrop-blur-xl shadow-lg text-white">
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
                 <div
@@ -176,7 +176,7 @@ export function FeatureSlideItem({
                   <MetricIcon className="size-3.5" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-white/70 uppercase tracking-wide">
+                  <p className="text-xs font-medium text-slate-200 uppercase tracking-wide">
                     {feature.metricBadge.label}
                   </p>
                   <p className="text-xs font-semibold tracking-tight text-white">

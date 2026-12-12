@@ -42,7 +42,7 @@ export function FeatureShowcaseTabs({
               "relative flex items-center justify-between px-3.5 py-3 text-left transition-all duration-300 sm:px-5 sm:py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/30 focus-visible:ring-inset",
               isSelected
                 ? "bg-white text-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-white/60 hover:text-foreground",
+                : "text-slate-600 hover:bg-white/60 hover:text-foreground",
             )}
           >
             {/* Top indicator bar with CSS-driven live progress */}
@@ -68,9 +68,9 @@ export function FeatureShowcaseTabs({
                   "text-xs font-mono font-semibold tracking-wide shrink-0 transition-colors duration-300",
                   isSelected
                     ? feature.accent === "red"
-                      ? "text-brand-red"
+                      ? "text-brand-red-hover"
                       : "text-brand-blue"
-                    : "text-muted-foreground/60",
+                    : "text-slate-600",
                 )}
               >
                 {feature.number}
@@ -79,7 +79,7 @@ export function FeatureShowcaseTabs({
                 <p className="truncate text-xs font-semibold sm:text-sm text-foreground">
                   {feature.tabTitle}
                 </p>
-                <p className="hidden text-xs text-muted-foreground sm:block truncate">
+                <p className="hidden text-xs text-slate-600 sm:block truncate">
                   {feature.tabSubtitle}
                 </p>
               </div>

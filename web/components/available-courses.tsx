@@ -23,7 +23,7 @@ export function AvailableCourses() {
           <PageHeader className="max-w-2xl">
             <Badge
               variant="outline"
-              className="inline-flex items-center gap-1.5 rounded-full border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold tracking-wide text-brand-red"
+              className="inline-flex items-center gap-1.5 rounded-full border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold tracking-wide text-brand-red-hover"
             >
               <GraduationCap className="size-3.5 text-brand-red" aria-hidden="true" />
               <span>Curated Academic Programs</span>

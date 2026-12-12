@@ -1,6 +1,44 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { BrandLogo } from "@/components/brand-logo";
 
+export function DemoTestOtpSkeleton() {
+  return (
+    <div className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 select-none antialiased animate-pulse">
+      <header className="sticky top-0 z-40 shrink-0 border-b border-slate-200 bg-white/95 px-4 sm:px-8 py-3 shadow-xs">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <BrandLogo priority className="h-8 sm:h-9 w-auto" />
+            <span className="hidden sm:block h-5 w-px bg-slate-200" />
+            <Skeleton className="h-5 w-28 rounded-full" />
+          </div>
+          <Skeleton className="h-9 w-32 rounded-full" />
+        </div>
+      </header>
+      <main className="flex flex-1 items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+          <div className="flex items-start gap-3">
+            <Skeleton className="size-10 shrink-0 rounded-xl" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-3.5 w-full" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+          </div>
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+          <div className="flex justify-end gap-2 pt-1">
+            <Skeleton className="h-9 w-20 rounded-full" />
+            <Skeleton className="h-9 w-28 rounded-full bg-brand-red/30" />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 export function DemoTestScreenSkeleton() {
   return (
     <div className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 select-none antialiased animate-pulse">

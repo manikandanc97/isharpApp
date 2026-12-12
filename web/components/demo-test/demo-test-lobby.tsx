@@ -123,7 +123,7 @@ export function DemoTestLobby({
                 <Layers className="size-3.5 text-brand-red" />
                 <span>1. Select Subject</span>
               </label>
-              <span className="text-2xs font-semibold text-slate-400">
+              <span className="text-2xs font-semibold text-slate-600">
                 Separate or Mixed
               </span>
             </div>
@@ -168,8 +168,8 @@ export function DemoTestLobby({
                       <span
                         className={`rounded-md px-1.5 py-0.5 text-2xs font-extrabold uppercase ${
                           isSelected
-                            ? "bg-rose-100 text-brand-red"
-                            : "bg-slate-100 text-slate-500"
+                            ? "bg-rose-100 text-brand-red-hover"
+                            : "bg-slate-100 text-slate-600"
                         }`}
                       >
                         {item.badge}
@@ -179,7 +179,7 @@ export function DemoTestLobby({
                       <p className="text-xs font-bold leading-snug text-slate-900 sm:text-sm">
                         {item.title}
                       </p>
-                      <p className="font-sans text-2xs font-medium text-slate-500">
+                      <p className="font-sans text-2xs font-medium text-slate-600">
                         {item.desc}
                       </p>
                     </div>
@@ -195,7 +195,7 @@ export function DemoTestLobby({
                 <Languages className="size-3.5 text-brand-blue" />
                 <span>2. Select Language</span>
               </label>
-              <span className="text-2xs font-semibold text-slate-400">
+              <span className="text-2xs font-semibold text-slate-600">
                 Strictly English vs Dual
               </span>
             </div>
@@ -231,7 +231,7 @@ export function DemoTestLobby({
                     )}
                   </div>
                   <p
-                    className={`${isDialog ? "mt-1.5" : "mt-2"} text-2xs leading-relaxed text-slate-500`}
+                    className={`${isDialog ? "mt-1.5" : "mt-2"} text-2xs leading-relaxed text-slate-600`}
                   >
                     {isDialog
                       ? "Bilingual dual view: Tamil translation with English terminology."
@@ -264,7 +264,7 @@ export function DemoTestLobby({
                     )}
                   </div>
                   <p
-                    className={`${isDialog ? "mt-1.5" : "mt-2"} text-2xs leading-relaxed text-slate-500`}
+                    className={`${isDialog ? "mt-1.5" : "mt-2"} text-2xs leading-relaxed text-slate-600`}
                   >
                     {isDialog
                       ? "Pure English questions, options, and explanations without Tamil."
@@ -281,7 +281,7 @@ export function DemoTestLobby({
                 <Clock className="size-3.5 text-emerald-600" />
                 <span>3. Choose Test Duration</span>
               </label>
-              <span className="text-2xs font-semibold text-slate-400">
+              <span className="text-2xs font-semibold text-slate-600">
                 {countOptions.length > 1
                   ? `${countOptions.length} Formats`
                   : "Configured"}
@@ -319,14 +319,14 @@ export function DemoTestLobby({
                         {item.count} Qs
                       </span>
                       <span
-                        className={`rounded-md bg-rose-100/80 py-0.5 font-mono text-2xs font-extrabold text-brand-red ${
+                        className={`rounded-md bg-rose-100/80 py-0.5 font-mono text-2xs font-extrabold text-brand-red-hover ${
                           isDialog ? "px-1.5" : "px-2"
                         }`}
                       >
                         {item.time}
                       </span>
                     </div>
-                    <p className="mt-1 truncate text-2xs font-medium text-slate-500">
+                    <p className="mt-1 truncate text-2xs font-medium text-slate-600">
                       {hasCustomLabel ? item.label : item.desc}
                     </p>
                   </button>

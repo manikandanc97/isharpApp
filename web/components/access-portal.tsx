@@ -32,7 +32,7 @@ const portalLinks: readonly PortalLink[] = [
   {
     title: "Student LMS Portal",
     badge: "Enrolled",
-    badgeColor: "bg-rose-50 text-brand-red border-rose-200/80",
+    badgeColor: "bg-rose-50 text-brand-red-hover border-rose-200/80",
     description: "Daily DPP drills, lectures & simulated tests",
     href: "/login",
     icon: Users,
@@ -90,7 +90,7 @@ export function AccessPortal() {
           >
             Portal Access
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Select your portal to continue to your workspace
           </p>
         </Stack>
@@ -148,7 +148,7 @@ export function AccessPortal() {
                           {item.badge}
                         </Badge>
                       </div>
-                      <p className="text-xs leading-normal text-slate-500">
+                      <p className="text-xs leading-normal text-slate-600">
                         {item.description}
                       </p>
                     </Stack>
@@ -173,7 +173,7 @@ export function AccessPortal() {
 
       {/* Subtle security & network footnote */}
       <Separator className="bg-slate-100" />
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <div className="flex items-center gap-1.5 font-medium text-slate-600">
           <Lock className="size-3.5 text-emerald-600" aria-hidden="true" />
           <span>256-Bit Encrypted Access</span>

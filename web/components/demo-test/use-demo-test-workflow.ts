@@ -39,6 +39,7 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
   const [phase, setPhase] = useState<
     "otp" | "lobby" | "loading" | "runner" | "scorecard"
   >("loading");
+  const [isInitializing, setIsInitializing] = useState(true);
   const [subjectMode, setSubjectMode] = useState<SubjectMode>(initialSubject);
   const [languageMode, setLanguageMode] =
     useState<LanguageMode>(initialLanguage);
@@ -135,6 +136,10 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
         if (active) {
           setErrorMsg("Demo configuration could not be loaded.");
           setPhase("otp");
+        }
+      } finally {
+        if (active) {
+          setIsInitializing(false);
         }
       }
     };
@@ -325,6 +330,7 @@ export function useDemoTestWorkflow(options: UseDemoTestWorkflowOptions = {}) {
 
   return {
     phase,
+    isInitializing,
     setPhase,
     subjectMode,
     setSubjectMode,

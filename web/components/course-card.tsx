@@ -37,7 +37,7 @@ export function CourseCard({ course }: { course: Course }) {
               "rounded-full px-3 py-0.5 text-xs font-semibold uppercase tracking-wide",
               isBlue
                 ? "border-blue-200 bg-blue-50 text-brand-blue"
-                : "border-rose-200 bg-rose-50 text-brand-red",
+                : "border-rose-200 bg-rose-50 text-brand-red-hover",
             )}
           >
             {course.badge}
@@ -91,7 +91,7 @@ export function CourseCard({ course }: { course: Course }) {
 
         {/* Key Highlights / Deliverables */}
         <Stack gap="sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Program Inclusions:
           </p>
           <ul className="space-y-1.5 text-xs text-slate-600">
@@ -107,7 +107,7 @@ export function CourseCard({ course }: { course: Course }) {
 
       {/* Card Footer: Clean Target Audience & Batch Status */}
       <div className="border-t border-slate-100 pt-3.5">
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex items-center justify-between text-xs text-slate-600">
           <span className="font-medium truncate pr-2">
             {course.targetAudience}
           </span>

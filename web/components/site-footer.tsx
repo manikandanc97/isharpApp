@@ -92,8 +92,8 @@ export function SiteFooter() {
               <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1 text-xs font-semibold text-brand-blue shadow-2xs">
                 <CheckCircle2 className="size-3 text-brand-blue" /> ISO 9001:2015
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-brand-red shadow-2xs">
-                <ShieldCheck className="size-3 text-brand-red" /> NTA Aligned
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-brand-red-hover shadow-2xs">
+                <ShieldCheck className="size-3 text-brand-red-hover" /> NTA Aligned
               </span>
             </div>
           </Stack>
@@ -103,29 +103,29 @@ export function SiteFooter() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
               Academic Curriculums
             </h4>
-            <ul className="space-y-2.5 text-xs text-slate-600">
+            <ul className="space-y-1 text-xs text-slate-600">
               <li>
-                <a href="#courses" className="hover:text-brand-red font-medium transition">
+                <a href="#courses" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   NEET Classroom &amp; Distance Prep
                 </a>
               </li>
               <li>
-                <a href="#courses" className="hover:text-brand-red font-medium transition">
+                <a href="#courses" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   NEET Tamil Medium Foundation
                 </a>
               </li>
               <li>
-                <a href="#courses" className="hover:text-brand-red font-medium transition">
+                <a href="#courses" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   IIT-JEE Main &amp; Advanced
                 </a>
               </li>
               <li>
-                <a href="#courses" className="hover:text-brand-red font-medium transition">
+                <a href="#courses" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   NEET All-India Test Series (AITS)
                 </a>
               </li>
               <li>
-                <a href="#courses" className="hover:text-brand-red font-medium transition">
+                <a href="#courses" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   TANCET, MAT &amp; CAT (MBA)
                 </a>
               </li>
@@ -137,29 +137,29 @@ export function SiteFooter() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
               Learning System
             </h4>
-            <ul className="space-y-2.5 text-xs text-slate-600">
+            <ul className="space-y-1 text-xs text-slate-600">
               <li>
-                <a href="#experience" className="hover:text-brand-blue font-medium transition">
+                <a href="#experience" className="inline-flex min-h-6 items-center hover:text-brand-blue font-medium transition">
                   Daily Practice (DPP)
                 </a>
               </li>
               <li>
-                <a href="#experience" className="hover:text-brand-blue font-medium transition">
+                <a href="#experience" className="inline-flex min-h-6 items-center hover:text-brand-blue font-medium transition">
                   NTA Exam Simulation
                 </a>
               </li>
               <li>
-                <a href="#experience" className="hover:text-brand-blue font-medium transition">
+                <a href="#experience" className="inline-flex min-h-6 items-center hover:text-brand-blue font-medium transition">
                   Bilingual Audio Lectures
                 </a>
               </li>
               <li>
-                <a href="#journey" className="hover:text-brand-blue font-medium transition">
+                <a href="#journey" className="inline-flex min-h-6 items-center hover:text-brand-blue font-medium transition">
                   Diagnostic Rank Telemetry
                 </a>
               </li>
               <li>
-                <a href="#achievements" className="hover:text-brand-blue font-medium transition">
+                <a href="#achievements" className="inline-flex min-h-6 items-center hover:text-brand-blue font-medium transition">
                   Verified Selections
                 </a>
               </li>
@@ -171,29 +171,29 @@ export function SiteFooter() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
               Portals &amp; Access
             </h4>
-            <ul className="space-y-2.5 text-xs text-slate-600">
+            <ul className="space-y-1 text-xs text-slate-600">
               <li>
-                <Link href="/login" className="hover:text-brand-red font-medium transition">
+                <Link href="/login" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   Student Portal Login
                 </Link>
               </li>
               <li>
-                <Link href="/register" className="hover:text-brand-red font-medium transition">
+                <Link href="/register" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   Create Student Account
                 </Link>
               </li>
               <li>
-                <Link href="/administration" className="hover:text-brand-red font-medium transition">
+                <Link href="/administration" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   Administrator SSO
                 </Link>
               </li>
               <li>
-                <a href="#courses" className="hover:text-brand-red font-medium transition">
+                <a href="#courses" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   Academic Calendar 2026
                 </a>
               </li>
               <li>
-                <a href="tel:+919894850370" className="hover:text-brand-red font-medium transition">
+                <a href="tel:+919894850370" className="inline-flex min-h-6 items-center hover:text-brand-red font-medium transition">
                   Direct Student Grievance: +91 98948 50370
                 </a>
               </li>
@@ -202,7 +202,7 @@ export function SiteFooter() {
         </div>
 
         {/* Bottom Legal & Status Strip */}
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-200/90 pt-6 text-xs text-slate-500 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-200/90 pt-6 text-xs text-slate-600 sm:flex-row">
           <div className="flex flex-wrap items-center gap-3">
             <p>© 2026 I-Sharp Academy. All rights reserved.</p>
             <span>·</span>

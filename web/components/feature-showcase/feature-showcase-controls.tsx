@@ -18,7 +18,7 @@ export function FeatureShowcaseControls({
   return (
     <div className="flex items-center justify-between gap-3 border-t border-black/6 bg-surface-subtle/70 px-4 py-2.5 sm:px-6 backdrop-blur-md">
       {/* Slide Index Counter */}
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
         <span className="font-mono font-semibold text-foreground">
           0{activeIndex + 1}
         </span>
@@ -38,7 +38,7 @@ export function FeatureShowcaseControls({
             type="button"
             aria-label={`Jump to slide ${index + 1}: ${feature.tabTitle}`}
             onClick={() => onGoTo(index)}
-            className="group p-1 focus-visible:outline-none"
+            className="group inline-flex min-h-6 min-w-6 items-center justify-center rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
           >
             <span
               className={cn(

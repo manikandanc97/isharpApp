@@ -54,7 +54,7 @@ export function FeatureShowcase() {
                 className="type-page-title text-slate-900"
               >
                 Crafted for clarity.{" "}
-                <span className="text-slate-500 font-semibold">
+                <span className="text-slate-600 font-semibold">
                   Engineered for rank.
                 </span>
               </h2>

@@ -36,12 +36,12 @@ export function SiteHeader() {
             <span className="font-semibold tracking-tight text-slate-900">
               தமிழ்
             </span>
-            <span className="font-light text-slate-400">+</span>
+            <span className="font-light text-slate-500">+</span>
             <span className="font-semibold tracking-tight text-slate-900">
               English
             </span>
             <span className="h-2.5 w-px bg-slate-200" aria-hidden="true" />
-            <span className="font-normal tracking-tight text-slate-500">
+            <span className="font-normal tracking-tight text-slate-600">
               Dual-Instruction
             </span>
           </Badge>

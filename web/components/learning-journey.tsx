@@ -48,8 +48,8 @@ const steps: readonly JourneyStep[] = [
     featureBadge: "தமிழ் + English",
     highlights: ["Formula Cheat Sheets", "Chapter Concept Checks"],
     theme: {
-      badge: "border-rose-200 bg-rose-50 text-brand-red",
-      iconBg: "bg-rose-50 text-brand-red ring-1 ring-rose-200/60",
+      badge: "border-rose-200 bg-rose-50 text-brand-red-hover",
+      iconBg: "bg-rose-50 text-brand-red-hover ring-1 ring-rose-200/60",
       iconColor: "text-brand-red",
       checkColor: "text-brand-red",
       hoverBorder: "hover:border-rose-300",
@@ -129,7 +129,7 @@ export function LearningJourney() {
         <div className="flex flex-col gap-10 lg:gap-14">
           {/* Centered, Clean Section Header */}
           <div className="mx-auto max-w-2xl text-center space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200/90 bg-rose-50/90 px-3.5 py-1 text-xs font-semibold tracking-wide text-brand-red uppercase shadow-2xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200/90 bg-rose-50/90 px-3.5 py-1 text-xs font-semibold tracking-wide text-brand-red-hover uppercase shadow-2xs">
               <Sparkles className="size-3.5 text-brand-red" aria-hidden="true" />
               <span>The 4-Stage Methodology</span>
             </div>
@@ -234,7 +234,7 @@ export function LearningJourney() {
 
                   {/* Card Bottom Meta Footer */}
                   <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-3.5">
-                    <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-600 uppercase">
                       {step.phase}
                     </span>
 

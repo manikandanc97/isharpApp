@@ -90,11 +90,11 @@ export function DemoTestCard({ className = "", compact = false }: DemoTestCardPr
                 <span className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-brand-red transition-colors">
                   Attend Free Demo Test
                 </span>
-                <Badge variant="outline" className="border-rose-300 bg-rose-100/70 text-brand-red text-2xs uppercase font-extrabold">
+                <Badge variant="outline" className="border-rose-300 bg-rose-100/70 text-brand-red-hover text-2xs uppercase font-extrabold">
                   Live CBT
                 </Badge>
               </div>
-              <p className="text-2xs sm:text-xs text-slate-500 truncate">
+              <p className="text-2xs sm:text-xs text-slate-600 truncate">
                 Quick mobile OTP verification • Bilingual NEET practice
               </p>
             </div>
@@ -123,7 +123,7 @@ export function DemoTestCard({ className = "", compact = false }: DemoTestCardPr
           <div className="flex items-center justify-between gap-2">
             <Badge
               variant="outline"
-              className="inline-flex items-center gap-1.5 rounded-full border-rose-300 bg-rose-50 px-2.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-brand-red"
+              className="inline-flex items-center gap-1.5 rounded-full border-rose-300 bg-rose-50 px-2.5 py-0.5 text-2xs font-bold uppercase tracking-wider text-brand-red-hover"
             >
               <span className="size-1.5 rounded-full bg-brand-red animate-pulse" />
               <span>Full-Screen Candidate Drill</span>
@@ -147,17 +147,17 @@ export function DemoTestCard({ className = "", compact = false }: DemoTestCardPr
             <div className="rounded-xl border border-slate-200/80 bg-white/80 p-2 shadow-2xs">
               <Clock className="mx-auto size-3.5 text-brand-blue" />
               <p className="mt-1 text-2xs font-bold text-slate-900">Timed Exam</p>
-              <p className="text-2xs text-slate-400">Live Timer</p>
+              <p className="text-2xs text-slate-600">Live Timer</p>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-white/80 p-2 shadow-2xs">
               <Languages className="mx-auto size-3.5 text-brand-red" />
               <p className="mt-1 text-2xs font-bold text-slate-900">தமிழ் + Eng</p>
-              <p className="text-2xs text-slate-400">Dual Toggle</p>
+              <p className="text-2xs text-slate-600">Dual Toggle</p>
             </div>
             <div className="rounded-xl border border-slate-200/80 bg-white/80 p-2 shadow-2xs">
               <Award className="mx-auto size-3.5 text-emerald-600" />
               <p className="mt-1 text-2xs font-bold text-slate-900">+4 / -1</p>
-              <p className="text-2xs text-slate-400">NTA Marking</p>
+              <p className="text-2xs text-slate-600">NTA Marking</p>
             </div>
           </div>
 

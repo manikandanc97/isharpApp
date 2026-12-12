@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -10,10 +11,10 @@ import {
 import { AccessPortal } from "@/components/access-portal";
 import { AchievementBanner } from "@/components/achievement-banner";
 import { AvailableCourses } from "@/components/available-courses";
-import { FeatureShowcase } from "@/components/feature-showcase";
 import { LearningJourney } from "@/components/learning-journey";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { FeatureSkeleton } from "@/components/skeletons/site/site-section-skeletons";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -21,6 +22,11 @@ import {
   PageContent,
   Stack,
 } from "@/components/layout/layout-primitives";
+
+const FeatureShowcase = dynamic(
+  () => import("@/components/feature-showcase").then((m) => m.FeatureShowcase),
+  { loading: () => <FeatureSkeleton /> },
+);
 
 export default function Home() {
   return (
@@ -140,9 +146,9 @@ export default function Home() {
           </PageContainer>
 
           {/* Subtle Scroll Cue on Laptop/Desktop */}
-          <div className="pointer-events-none absolute bottom-2.5 left-1/2 hidden -translate-x-1/2 items-center gap-1 text-xs font-medium text-slate-400/90 lg:flex">
+          <div className="pointer-events-none absolute bottom-2.5 left-1/2 hidden -translate-x-1/2 items-center gap-1 text-xs font-medium text-slate-600 lg:flex">
             <span>Scroll to explore</span>
-            <ChevronDown className="size-3 animate-bounce text-slate-400" />
+            <ChevronDown className="size-3 animate-bounce text-slate-600" />
           </div>
         </section>
 

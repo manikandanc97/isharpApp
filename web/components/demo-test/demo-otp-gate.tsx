@@ -23,15 +23,20 @@ interface DemoOtpGateProps {
   otpStatus?: DemoOtpPublicStatus | null;
   onVerified: () => void;
   onCancel?: () => void;
+  isCheckingSession?: boolean;
+  headingAs?: "h1" | "h2";
 }
 
 export function DemoOtpGate({
   otpStatus,
   onVerified,
   onCancel,
+  isCheckingSession = false,
+  headingAs = "h2",
 }: DemoOtpGateProps) {
   const otp = useDemoOtpGate({ otpStatus, onVerified });
   const unavailable = otpStatus && !otpStatus.isAvailable;
+  const Heading = headingAs;
 
   return (
     <div className="space-y-4">
@@ -40,9 +45,9 @@ export function DemoOtpGate({
           <ShieldCheck className="size-5" />
         </span>
         <div>
-          <h2 className="text-base font-bold text-slate-950 sm:text-lg">
+          <Heading className="text-base font-bold text-slate-950 sm:text-lg">
             Attend Free Demo Test
-          </h2>
+          </Heading>
           <p className="mt-0.5 text-xs text-slate-600">
             Verify your mobile number with a one-time code to start the demo
             examination.
@@ -115,8 +120,10 @@ export function DemoOtpGate({
                   otp.setErrorMsg("");
                   otp.setPhoneDigits(extractIndianDigits(e.target.value));
                 }}
-                disabled={otp.loading || Boolean(unavailable)}
-                className="w-full px-3 py-2.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 disabled:bg-slate-50"
+                disabled={
+                  isCheckingSession || otp.loading || Boolean(unavailable)
+                }
+                className="w-full px-3 py-2.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-500 disabled:bg-slate-50"
               />
             </div>
             {otp.phoneValidationMessage && (
@@ -142,7 +149,7 @@ export function DemoOtpGate({
             <span className="leading-relaxed">
               I agree to receive academy admission-related calls and messages
               from iSharp Academy{" "}
-              <span className="text-slate-400">(optional)</span>.
+              <span className="text-slate-600">(optional)</span>.
             </span>
           </label>
 
@@ -160,11 +167,16 @@ export function DemoOtpGate({
             <Button
               type="submit"
               disabled={
-                otp.loading || !otp.isPhoneValid || Boolean(unavailable)
+                isCheckingSession ||
+                otp.loading ||
+                !otp.isPhoneValid ||
+                Boolean(unavailable)
               }
               className="w-full gap-2 rounded-full bg-brand-red text-xs font-bold text-white hover:bg-brand-red-hover sm:w-auto"
             >
-              {otp.loading && <LoaderCircle className="size-4 animate-spin" />}
+              {(isCheckingSession || otp.loading) && (
+                <LoaderCircle className="size-4 animate-spin" />
+              )}
               <span>Send OTP</span>
             </Button>
           </div>
@@ -186,7 +198,7 @@ export function DemoOtpGate({
                 otp.setErrorMsg("");
                 otp.setInfoMsg("");
               }}
-              className="font-semibold text-brand-red hover:underline"
+              className="inline-flex min-h-6 items-center px-1.5 font-semibold text-brand-red-hover hover:underline"
             >
               Change number
             </button>
@@ -213,7 +225,7 @@ export function DemoOtpGate({
               }}
               className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.5em] text-slate-950 outline-none focus:border-brand-red focus:ring-2 focus:ring-brand-red/15"
             />
-            <div className="mt-2 flex items-center justify-between text-2xs text-slate-500">
+            <div className="mt-2 flex items-center justify-between text-2xs text-slate-600">
               <span className="inline-flex items-center gap-1">
                 <Lock className="size-3" />
                 {otp.expiryRemaining > 0
@@ -224,7 +236,7 @@ export function DemoOtpGate({
                 type="button"
                 disabled={otp.resendCooldown > 0 || otp.resending}
                 onClick={() => void otp.handleResendOtp()}
-                className="inline-flex items-center gap-1 font-semibold text-brand-red disabled:cursor-not-allowed disabled:text-slate-400"
+                className="inline-flex min-h-6 items-center gap-1 px-1.5 font-semibold text-brand-red-hover disabled:cursor-not-allowed disabled:text-slate-500"
               >
                 <RefreshCw
                   className={`size-3 ${otp.resending ? "animate-spin" : ""}`}

@@ -120,7 +120,7 @@ export function AchievementBanner() {
                 </span>
               </h2>
 
-              <p className="text-xs leading-relaxed text-blue-100/80 sm:text-sm">
+              <p className="text-xs leading-relaxed text-blue-100 sm:text-sm">
                 Top percentiles aren’t born from luck. They are engineered
                 through disciplined daily repetition, bilingual conceptual
                 clarity, and relentless exam-condition simulation.
@@ -147,7 +147,7 @@ export function AchievementBanner() {
                       <h3 className="text-xs sm:text-sm font-semibold text-white">
                         {pillar.title}
                       </h3>
-                      <p className="text-xs leading-relaxed text-blue-100/75">
+                      <p className="text-xs leading-relaxed text-blue-100">
                         {pillar.desc}
                       </p>
                     </div>
@@ -159,7 +159,7 @@ export function AchievementBanner() {
 
           {/* Right Column: 2x2 Metric Cards (Only Logo Red & Blue) */}
           <div className="lg:col-span-7">
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {achievements.map((item) => {
                 const Icon = item.icon;
                 const isRed = item.accent === "red";
@@ -217,14 +217,14 @@ export function AchievementBanner() {
                     {/* Number & Info */}
                     <Stack gap="sm">
                       <div className="flex items-baseline justify-between">
-                        <dd
+                        <p
                           className={cn(
                             "type-metric font-extrabold tracking-tight",
                             isRed ? "text-rose-300" : "text-white"
                           )}
                         >
                           {item.value}
-                        </dd>
+                        </p>
                         <span
                           className={cn(
                             "flex items-center gap-1 text-xs font-semibold",
@@ -237,10 +237,10 @@ export function AchievementBanner() {
                       </div>
 
                       <div className="grid gap-1">
-                        <dt className="text-sm font-semibold tracking-tight text-white">
+                        <h3 className="text-sm font-semibold tracking-tight text-white">
                           {item.label}
-                        </dt>
-                        <p className="text-xs leading-relaxed text-blue-100/70">
+                        </h3>
+                        <p className="text-xs leading-relaxed text-blue-100">
                           {item.detail}
                         </p>
                       </div>
@@ -248,7 +248,7 @@ export function AchievementBanner() {
                   </div>
                 );
               })}
-            </dl>
+            </div>
           </div>
         </div>
       </PageContainer>

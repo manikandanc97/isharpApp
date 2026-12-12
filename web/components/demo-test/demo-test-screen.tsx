@@ -9,12 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/brand-logo";
 import { DemoTestScreenSkeleton } from "@/components/skeletons/demo-test-skeleton";
 import type { LanguageMode, SubjectMode } from "./demo-test.types";
+import { DemoOtpGate } from "./demo-otp-gate";
 import { useDemoTestWorkflow } from "./use-demo-test-workflow";
-
-const DemoOtpGate = dynamic(
-  () => import("./demo-otp-gate").then((m) => m.DemoOtpGate),
-  { ssr: false },
-);
 
 const DemoTestLobby = dynamic(
   () => import("./demo-test-lobby").then((m) => m.DemoTestLobby),
@@ -46,6 +42,7 @@ export function DemoTestScreen({
 
   const {
     phase,
+    isInitializing,
     subjectMode,
     languageMode,
     setLanguageMode,
@@ -79,13 +76,16 @@ export function DemoTestScreen({
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [phase]);
 
+  const showOtpShell =
+    phase === "otp" || (phase === "loading" && isInitializing);
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-slate-50 font-sans text-slate-900 selection:bg-brand-red selection:text-white antialiased">
-      {/* 01. LOADING PHASE */}
-      {phase === "loading" && <DemoTestScreenSkeleton />}
+      {/* 01. EXAM START LOADING PHASE (from Lobby -> Runner) */}
+      {phase === "loading" && !isInitializing && <DemoTestScreenSkeleton />}
 
-      {/* 01b. OTP VERIFICATION GATE */}
-      {phase === "otp" && (
+      {/* 01b. SSR STATIC OTP FORM SHELL & VERIFICATION GATE */}
+      {showOtpShell && (
         <div className="flex flex-1 flex-col">
           <header className="sticky top-0 z-40 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 sm:px-8 py-3 shadow-xs">
             <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
@@ -94,14 +94,14 @@ export function DemoTestScreen({
                 <span className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
                 <Badge
                   variant="outline"
-                  className="border-rose-200 bg-rose-50 text-brand-red text-2xs font-bold uppercase tracking-wider"
+                  className="border-rose-200 bg-rose-50 text-brand-red-hover text-2xs font-bold uppercase tracking-wider"
                 >
                   Free Demo Test
                 </Badge>
               </div>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition"
               >
                 <ArrowLeft className="size-3.5" />
                 <span>Back to Login</span>
@@ -114,6 +114,8 @@ export function DemoTestScreen({
                 otpStatus={configuration?.otpStatus}
                 onVerified={handleOtpVerified}
                 onCancel={handleExitToHome}
+                isCheckingSession={isInitializing}
+                headingAs="h1"
               />
             </div>
           </main>
@@ -132,7 +134,7 @@ export function DemoTestScreen({
                 <div className="flex items-center gap-2">
                   <Badge
                     variant="outline"
-                    className="border-rose-200 bg-rose-50 text-brand-red text-2xs font-bold uppercase tracking-wider"
+                    className="border-rose-200 bg-rose-50 text-brand-red-hover text-2xs font-bold uppercase tracking-wider"
                   >
                     Full-Screen CBT Console
                   </Badge>
