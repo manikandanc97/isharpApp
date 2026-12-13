@@ -3,21 +3,22 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { StudentOverviewTab } from "./student-overview-tab";
+import { StudentTabPanelSkeleton } from "./student-skeleton";
 import type { LanguageMode, StudentPortalData, TabId } from "./student-types";
 
 const StudentDppTab = dynamic(
   () => import("./student-dpp-tab").then((m) => m.StudentDppTab),
-  { ssr: false },
+  { ssr: false, loading: () => <StudentTabPanelSkeleton /> },
 );
 
 const StudentMocksTab = dynamic(
   () => import("./student-mocks-tab").then((m) => m.StudentMocksTab),
-  { ssr: false },
+  { ssr: false, loading: () => <StudentTabPanelSkeleton /> },
 );
 
 const StudentAnalyticsTab = dynamic(
   () => import("./student-analytics-tab").then((m) => m.StudentAnalyticsTab),
-  { ssr: false },
+  { ssr: false, loading: () => <StudentTabPanelSkeleton /> },
 );
 
 const MockInstructionsDialog = dynamic(

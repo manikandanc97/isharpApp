@@ -13,7 +13,7 @@ export default function PendingAccessLoading() {
         <Skeleton className="mx-auto mt-7 size-14 rounded-2xl bg-amber-100/80" />
         <Skeleton className="mx-auto mt-5 h-7 w-72 max-w-full" />
         <SkeletonLines
-          className="mt-3"
+          className="mt-2"
           lineClassName="mx-auto max-w-sm"
           widths={["w-full", "w-4/5 max-w-xs"]}
         />

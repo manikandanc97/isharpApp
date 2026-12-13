@@ -17,28 +17,36 @@ export function AuditLogsSkeleton() {
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-slate-50/60 p-4">
-          <Skeleton className="h-9 min-w-52 flex-1 rounded-xl" />
-          <Skeleton className="h-9 w-36 rounded-xl" />
-          <Skeleton className="h-9 w-32 rounded-xl" />
-          <Skeleton className="h-9 w-32 rounded-xl" />
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 bg-surface-soft px-5 py-4 sm:px-6">
+          <Skeleton className="h-9 min-w-52 flex-1 rounded-lg" />
+          <Skeleton className="h-9 w-36 rounded-lg" />
+          <Skeleton className="h-9 w-32 rounded-lg" />
+          <Skeleton className="h-9 w-32 rounded-lg" />
+        </div>
+        <div className="grid grid-cols-[1fr_1.1fr_.9fr_.8fr_1.4fr_5rem] gap-4 border-b border-slate-200 bg-slate-50/70 px-5 py-3">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="hidden h-3 w-16 sm:block" />
+          <Skeleton className="hidden h-3 w-20 md:block" />
+          <Skeleton className="ml-auto h-3 w-14" />
         </div>
         <div className="divide-y divide-slate-100">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
-              className="flex items-center justify-between gap-4 px-6 py-3.5"
+              className="grid grid-cols-[1fr_1.1fr_.9fr_.8fr_1.4fr_5rem] items-center gap-4 px-5 py-3.5"
             >
               <Skeleton className="h-3 w-28" />
               <Skeleton className="h-4 w-36" />
               <Skeleton className="h-5 w-24 rounded-md" />
               <Skeleton className="hidden h-3.5 w-20 sm:block" />
               <Skeleton className="hidden h-3.5 w-44 md:block" />
-              <Skeleton className="h-7 w-16 rounded-lg" />
+              <Skeleton className="ml-auto h-7 w-16 rounded-lg" />
             </div>
           ))}
         </div>
-        <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3">
+        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/50 px-5 py-3.5 sm:px-6">
           <Skeleton className="h-3 w-32" />
           <Skeleton className="h-8 w-36 rounded-lg" />
         </div>
@@ -58,7 +66,7 @@ export function RolesSkeleton() {
         </div>
         <div className="flex items-center gap-2">
           <Skeleton className="h-8 w-20 rounded-full" />
-          <Skeleton className="h-8 w-28 rounded-full bg-brand-red/30" />
+          <Skeleton className="h-8 w-28 rounded-full bg-brand-blue/30" />
         </div>
       </div>
 
@@ -96,12 +104,20 @@ export function RolesSkeleton() {
 
       {/* RolePermissionsMatrix */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="border-b border-slate-200 px-6 py-4 space-y-1.5">
+        <div className="space-y-1.5 border-b border-slate-200 bg-slate-50/50 p-5 sm:px-7">
           <Skeleton className="h-5 w-52" />
           <Skeleton className="h-3 w-72 max-w-full" />
         </div>
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/70 px-6 py-3">
+          <Skeleton className="h-3 w-32" />
+          <div className="flex gap-4">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+        </div>
         <div className="divide-y divide-slate-100">
-          {skeletonItems(5).map((row) => (
+          {skeletonItems(10).map((row) => (
             <div key={row} className="flex items-center justify-between gap-4 px-6 py-3.5">
               <Skeleton className="h-4 w-40" />
               <div className="flex gap-4">
@@ -126,12 +142,15 @@ export function SettingsSkeleton() {
           <Skeleton className="h-7 w-32 rounded-lg" />
           <Skeleton className="h-3 w-72 max-w-full" />
         </div>
-        <Skeleton className="h-9 w-36 rounded-full bg-brand-red/30" />
+        <Skeleton className="h-9 w-32 rounded-full border border-slate-200" />
       </div>
 
       {/* Academy Branding & Contact */}
       <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <Skeleton className="h-5 w-52" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-52" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {skeletonItems(4).map((i) => (
             <div key={i} className="space-y-1.5">
@@ -139,12 +158,19 @@ export function SettingsSkeleton() {
               <Skeleton className="h-10 w-full rounded-lg" />
             </div>
           ))}
+          <div className="space-y-1.5 sm:col-span-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </div>
         </div>
       </section>
 
       {/* Examination & Marking Defaults */}
       <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <Skeleton className="h-5 w-60 max-w-full" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-60 max-w-full" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {skeletonItems(4).map((i) => (
             <div key={i} className="space-y-1.5">
@@ -157,12 +183,34 @@ export function SettingsSkeleton() {
 
       {/* Result Release Policy */}
       <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-        <Skeleton className="h-5 w-48" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {skeletonItems(3).map((i) => (
             <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-4">
               <Skeleton className="h-4 w-32" />
               <Skeleton className="h-3 w-full" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Examination Behavior */}
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-3 w-72 max-w-full" />
+        </div>
+        <div className="space-y-3">
+          {skeletonItems(3).map((i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 p-3.5"
+            >
+              <SkeletonLines className="flex-1" widths={["w-48", "w-80 max-w-full"]} />
+              <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
             </div>
           ))}
         </div>

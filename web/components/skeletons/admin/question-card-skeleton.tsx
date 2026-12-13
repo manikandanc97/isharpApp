@@ -28,7 +28,7 @@ export function QuestionCardSkeleton() {
       </div>
 
       {/* 4 Options Grid */}
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {["1", "2", "3", "4"].map((opt) => (
           <div
             key={opt}

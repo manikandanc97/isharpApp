@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { AuthFormSkeleton } from "@/components/skeletons/auth-layout-skeleton";
 import {
   ArrowRight,
   FileCheck2,
@@ -176,14 +177,7 @@ export default function LoginPage() {
 
           {/* Right Column: Refined LoginForm */}
           <div className="flex w-full min-w-0 flex-col items-center lg:col-span-6 lg:items-end xl:col-span-5">
-            <Suspense
-              fallback={
-                <div
-                  aria-hidden="true"
-                  className="h-96 w-full max-w-sm sm:max-w-md animate-pulse rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card"
-                />
-              }
-            >
+            <Suspense fallback={<AuthFormSkeleton type="login" />}>
               <ServerNoticeLoginForm />
             </Suspense>
           </div>

@@ -17,8 +17,8 @@ function AdminSidebarSkeleton({ section }: { section: AdminSkeletonSection }) {
   ];
   const systemSections: AdminSkeletonSection[] = [
     "roles",
-    "audit-logs",
     "settings",
+    "audit-logs",
   ];
 
   const renderGroup = (
@@ -73,7 +73,7 @@ function AdminSidebarSkeleton({ section }: { section: AdminSkeletonSection }) {
       <div className="border-t border-slate-100 p-4">
         <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Skeleton className="size-9 shrink-0 rounded-lg bg-blue-100/80" />
+            <Skeleton className="size-9 shrink-0 rounded-lg bg-blue-50" />
             <SkeletonLines className="min-w-0 flex-1" widths={["w-24", "w-16"]} />
           </div>
           <Skeleton className="size-8 shrink-0 rounded-lg" />
@@ -101,7 +101,11 @@ function AdminTopbarSkeleton() {
       </div>
       <div className="flex items-center gap-2.5">
         <Skeleton className="size-8 rounded-lg" />
-        <Skeleton className="h-9 w-36 rounded-full" />
+        <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pr-2 pl-1.5 sm:pr-3">
+          <Skeleton className="size-7 rounded-full" />
+          <Skeleton className="hidden h-3 w-12 sm:block" />
+          <Skeleton className="size-3.5 rounded" />
+        </div>
       </div>
     </header>
   );
@@ -115,7 +119,7 @@ export function AdminLayoutSkeleton({
   return (
     <SkeletonStatus
       label={`Loading admin ${section} page`}
-      className="relative min-h-svh overflow-x-clip bg-slate-50 font-sans text-slate-900"
+      className="relative min-h-svh overflow-x-clip bg-slate-50 font-sans text-slate-900 antialiased selection:bg-brand-red selection:text-white"
     >
       <AdminSidebarSkeleton section={section} />
       <div className="min-w-0 lg:pl-(--layout-sidebar-width)">

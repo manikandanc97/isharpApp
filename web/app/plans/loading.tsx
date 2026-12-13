@@ -37,10 +37,15 @@ export default function PlansLoading() {
               widths={["w-full", "w-11/12", "w-2/3"]}
             />
 
-            <div className="max-w-xl space-y-5 pt-1">
+            <div className="max-w-xl pt-1">
               {skeletonItems(3).map((item) => (
-                <div key={item} className="flex items-start gap-3.5">
-                  <Skeleton className="size-8 shrink-0 rounded-full" />
+                <div key={item} className="relative flex items-start gap-3.5 pb-5 last:pb-0">
+                  {item < 2 && (
+                    <span className="absolute top-8 bottom-0 left-4 w-px bg-slate-200" />
+                  )}
+                  <Skeleton
+                    className={`size-8 shrink-0 rounded-full ${item === 2 ? "bg-amber-100/90" : ""}`}
+                  />
                   <SkeletonLines
                     className="flex-1 pt-0.5"
                     lineClassName="h-3.5"
@@ -75,7 +80,7 @@ export default function PlansLoading() {
               />
             </div>
 
-            <div className="space-y-4 px-5 py-5 sm:px-7 sm:py-6">
+            <div className="space-y-(--space-content) px-5 py-5 sm:px-7 sm:py-6">
               <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100">
                 <Skeleton className="h-4 w-40" />
                 <div className="mt-3 space-y-2.5">

@@ -22,66 +22,50 @@ function FieldSkeleton({ wide = false }: { wide?: boolean }) {
 export function LoginDemoControlSkeleton() {
   return (
     <div className="space-y-5" aria-hidden="true">
+      {/* Header matching LoginDemoControlTab */}
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <Skeleton className="size-11 shrink-0 rounded-xl bg-indigo-100/80" />
           <SkeletonLines widths={["w-44", "w-80 max-w-full"]} lineClassName="first:h-4 last:h-3" />
         </div>
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-5 w-28 rounded-full" />
-          <Skeleton className="h-9 w-40 rounded-full bg-brand-red/30" />
-        </div>
+        <Skeleton className="h-9 w-36 rounded-full" />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <PanelTitle width="w-36" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FieldSkeleton />
-            <FieldSkeleton />
-            <FieldSkeleton wide />
-            <FieldSkeleton wide />
-          </div>
-        </section>
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <PanelTitle width="w-32" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {skeletonItems(4).map((item) => <FieldSkeleton key={item} />)}
-          </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {skeletonItems(3).map((item) => (
-              <Skeleton key={item} className="h-7 w-28 rounded-full" />
-            ))}
-          </div>
-        </section>
+      {/* 2 Underline Tabs (Demo Leads / Settings) */}
+      <div className="flex items-center gap-6 border-b border-slate-200 pb-2.5">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-4 w-24" />
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <PanelTitle width="w-36" />
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {skeletonItems(3).map((item) => (
-            <div key={item} className="space-y-3 rounded-xl border border-slate-200 p-3">
-              <Skeleton className="h-9 w-full rounded-lg" />
-              <div className="grid grid-cols-2 gap-2">
-                <FieldSkeleton />
-                <FieldSkeleton />
-              </div>
-              <Skeleton className="h-4 w-24" />
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Default Tab: DemoLeadsTab (4 KPI cards + filter bar + table) */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {skeletonItems(4).map((item) => (
+          <div
+            key={item}
+            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+          >
+            <SkeletonLines widths={["w-24", "w-14"]} lineClassName="first:h-3 last:h-7" />
+            <Skeleton className="size-10 rounded-xl" />
+          </div>
+        ))}
+      </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <PanelTitle width="w-40" />
-          <Skeleton className="h-9 w-52 rounded-full" />
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <Skeleton className="h-9 w-full max-w-sm rounded-lg" />
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-9 w-32 rounded-lg" />
+            <Skeleton className="h-9 w-28 rounded-lg" />
+          </div>
         </div>
-        <div className="mt-4 grid gap-2 md:grid-cols-2">
-          {skeletonItems(6).map((item) => (
-            <div key={item} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
-              <Skeleton className="size-5 shrink-0 rounded" />
-              <SkeletonLines className="flex-1" widths={["w-32", "w-full", "w-4/5"]} />
+        <div className="divide-y divide-slate-100">
+          {skeletonItems(5).map((row) => (
+            <div key={row} className="flex items-center justify-between gap-4 px-5 py-3.5">
+              <SkeletonLines widths={["w-36", "w-24"]} />
+              <Skeleton className="hidden h-4 w-28 sm:block" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-7 w-16 rounded-lg" />
             </div>
           ))}
         </div>

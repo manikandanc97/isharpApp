@@ -18,7 +18,7 @@ export function SiteLayoutSkeleton() {
       className="flex min-h-screen flex-col bg-white"
     >
       <SiteHeaderSkeleton />
-      <main className="flex flex-1 flex-col">
+      <main className="min-w-0 flex flex-1 flex-col">
         <HeroSkeleton />
         <FeatureSkeleton />
         <AchievementSkeleton />
