@@ -144,6 +144,7 @@ export async function enforceDistributedRateLimit(
     if (process.env.NODE_ENV === 'test' && process.env.VITEST) {
       return null;
     }
+    console.warn('[RateLimit] INTERNAL_AUTH_AUDIT_SECRET is missing or shorter than 16 characters; failing closed with 503.');
     return buildRateLimit503Response();
   }
 
@@ -162,7 +163,10 @@ export async function enforceDistributedRateLimit(
       return buildRateLimit429Response(decision.retryAfterSeconds);
     }
     return null;
-  } catch {
+  } catch (error) {
+    const status = error && typeof error === 'object' && 'status' in error ? (error as { status?: unknown }).status : undefined;
+    const msg = error instanceof Error ? error.message : 'Unknown error';
+    console.error(`[RateLimit] Distributed rate-limit check failed for scope=${scope} (status=${String(status ?? 'unknown')}): ${msg}`);
     return buildRateLimit503Response();
   }
 }
