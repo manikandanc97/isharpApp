@@ -13,6 +13,7 @@ import {
   type AuditRequestContext,
 } from '../audit-logs/audit-log.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { invalidateStudentCatalogCache } from '../student-portal/services/student-catalog-cache.util.js';
 import {
   createMockTestRecord,
   setMockTestQuestionsRecord,
@@ -38,6 +39,8 @@ export interface QuestionListOptions {
   subjectCode?: string;
   chapterId?: string;
   difficulty?: string;
+  type?: string;
+  language?: string;
 }
 
 export type ImportRowResult = {
@@ -70,20 +73,8 @@ export class QuestionBankService {
       new QuestionImportService(prisma, this.duplicateService);
   }
 
-  listQuestions(filterOrQuery?: string | QuestionListOptions) {
-    const filter: QuestionListOptions =
-      typeof filterOrQuery === 'string'
-        ? { query: filterOrQuery }
-        : filterOrQuery || {};
-
+  private buildQuestionWhere(filter: QuestionListOptions) {
     const q = filter.query?.trim().slice(0, 100);
-    const page = Math.max(1, Number(filter.page) || 1);
-    const limit = Math.min(
-      250,
-      Math.max(1, Number(filter.limit) || (filter.page ? 50 : 250)),
-    );
-    const skip = (page - 1) * limit;
-
     const whereConditions: Record<string, unknown>[] = [];
 
     if (q) {
@@ -114,12 +105,46 @@ export class QuestionBankService {
       whereConditions.push({ difficulty: filter.difficulty.toUpperCase() });
     }
 
-    const where =
-      whereConditions.length === 0
-        ? undefined
-        : whereConditions.length === 1
-          ? whereConditions[0]
-          : { AND: whereConditions };
+    if (filter.type) {
+      whereConditions.push({ type: filter.type.toUpperCase() });
+    }
+
+    if (filter.language) {
+      whereConditions.push({ language: filter.language.toUpperCase() });
+    }
+
+    return whereConditions.length === 0
+      ? undefined
+      : whereConditions.length === 1
+        ? whereConditions[0]
+        : { AND: whereConditions };
+  }
+
+  private readonly questionListInclude = {
+    options: { orderBy: { position: 'asc' as const } },
+    chapter: { select: { id: true, title: true } },
+    courseSubject: {
+      select: {
+        id: true,
+        course: { select: { id: true, code: true, title: true } },
+        subject: { select: { id: true, code: true, name: true } },
+      },
+    },
+  } as const;
+
+  listQuestions(filterOrQuery?: string | QuestionListOptions) {
+    const filter: QuestionListOptions =
+      typeof filterOrQuery === 'string'
+        ? { query: filterOrQuery }
+        : filterOrQuery || {};
+
+    const page = Math.max(1, Number(filter.page) || 1);
+    const limit = Math.min(
+      250,
+      Math.max(1, Number(filter.limit) || 50),
+    );
+    const skip = (page - 1) * limit;
+    const where = this.buildQuestionWhere(filter);
 
     return this.prisma.question
       .findMany({
@@ -128,17 +153,7 @@ export class QuestionBankService {
         >[0] extends { where?: infer W }
           ? W
           : never,
-        include: {
-          options: { orderBy: { position: 'asc' } },
-          chapter: { select: { id: true, title: true } },
-          courseSubject: {
-            select: {
-              id: true,
-              course: { select: { id: true, code: true, title: true } },
-              subject: { select: { id: true, code: true, name: true } },
-            },
-          },
-        },
+        include: this.questionListInclude,
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         skip,
         take: limit,
@@ -150,6 +165,57 @@ export class QuestionBankService {
       );
   }
 
+  async listQuestionsPaginated(filter: QuestionListOptions = {}) {
+    const page = Math.max(1, Number(filter.page) || 1);
+    const limit = Math.min(250, Math.max(1, Number(filter.limit) || 50));
+    const skip = (page - 1) * limit;
+    const where = this.buildQuestionWhere(filter) as Parameters<
+      PrismaService['question']['findMany']
+    >[0] extends { where?: infer W }
+      ? W
+      : never;
+
+    const [total, rows, subjectRows] = await Promise.all([
+      this.prisma.question.count({ where }),
+      this.prisma.question.findMany({
+        where,
+        include: this.questionListInclude,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take: limit,
+      }),
+      typeof this.prisma.$queryRaw === 'function'
+        ? this.prisma.$queryRaw<Array<{ code: string; count: number }>>`
+            SELECT s.code AS "code", COUNT(*)::int AS "count"
+            FROM questions q
+            JOIN course_subjects cs ON cs.id = q.course_subject_id
+            JOIN subjects s ON s.id = cs.subject_id
+            GROUP BY s.code
+          `
+        : Promise.resolve([]),
+    ]);
+
+    const subjectCounts: Record<string, number> = {
+      PHYSICS: 0,
+      CHEMISTRY: 0,
+      BIOLOGY: 0,
+    };
+    for (const row of subjectRows) {
+      subjectCounts[row.code] = Number(row.count);
+    }
+
+    return {
+      items: rows.map((q) =>
+        rewriteQuestionMediaFields(q, { scope: 'admin', questionId: q.id }),
+      ),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      subjectCounts,
+    };
+  }
+
   async saveQuestion(
     profileId: string | null,
     body: unknown,
@@ -159,6 +225,7 @@ export class QuestionBankService {
       duplicateService: this.duplicateService,
       ...savePolicy,
     });
+    invalidateStudentCatalogCache();
     return rewriteQuestionMediaFields(saved, {
       scope: 'admin',
       questionId: saved.id,
@@ -215,7 +282,7 @@ export class QuestionBankService {
     }
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const deleted = await this.prisma.$transaction(async (tx) => {
         if (tx.assessmentTestQuestion) {
           const assessmentLinks = await tx.assessmentTestQuestion.findMany({
             where: { questionId: id },
@@ -268,14 +335,17 @@ export class QuestionBankService {
           );
         }
 
-        return {
+        const result = {
           id,
           externalId: question.externalId,
           deleted: true,
           removedFromMockTests: question._count.mockTests,
           removedFromAssessmentTests: question._count.assessmentQuestions,
         };
+        return result;
       });
+      invalidateStudentCatalogCache();
+      return deleted;
     } catch (error) {
       if (isForeignKeyConstraintError(error)) {
         throw new BadRequestException(

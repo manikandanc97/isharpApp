@@ -9,15 +9,15 @@ import type { PrismaService } from './prisma/prisma.service.js';
 import { StudentDashboardService } from './student-portal/services/student-dashboard.service.js';
 
 describe('Phase 4 Performance & Scalability Regression Suite', () => {
-  it('defaults Prisma connection pool max to 5 and connectionTimeoutMillis to 15s', () => {
+  it('defaults Prisma connection pool max to 10, min to 2, and connectionTimeoutMillis to 30s', () => {
     const prevMax = process.env.DATABASE_POOL_MAX;
     const prevMin = process.env.DATABASE_POOL_MIN;
     delete process.env.DATABASE_POOL_MAX;
     delete process.env.DATABASE_POOL_MIN;
     try {
       const cfg = databasePoolConfig('postgresql://user:pass@localhost:5432/db');
-      expect(cfg.max).toBe(5);
-      expect(cfg.min).toBe(0);
+      expect(cfg.max).toBe(10);
+      expect(cfg.min).toBe(2);
       expect(cfg.connectionTimeoutMillis).toBe(30_000);
     } finally {
       if (prevMax !== undefined) process.env.DATABASE_POOL_MAX = prevMax;

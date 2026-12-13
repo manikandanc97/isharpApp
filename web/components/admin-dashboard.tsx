@@ -96,7 +96,9 @@ export function AdminSectionView({
         overview={overview}
         onNavigate={navigateToSection}
       />
-    ) : null;
+    ) : (
+      <AdminWorkspaceContentSkeleton section="overview" />
+    );
   }
 
   if (section === "students") {

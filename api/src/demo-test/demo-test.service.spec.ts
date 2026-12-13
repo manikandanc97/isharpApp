@@ -584,10 +584,10 @@ describe('Enterprise Demo Test System', () => {
       } as unknown as PrismaService;
 
       const service = new DemoTestService(mockPrisma, mockConfig);
-      const result = await service.startAttempt({
+      const result = (await service.startAttempt({
         visitorId: 'visitor-1',
         input: { subject: 'ALL', language: 'en', questionCount: blueprint.count },
-      });
+      })) as { questions: Array<{ questionId: string }> };
 
       if (fetchPoolCandidates.mock.calls.length > 0) {
         const returnedIds = result.questions.map((q) => q.questionId);

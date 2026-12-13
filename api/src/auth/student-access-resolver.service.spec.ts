@@ -209,7 +209,7 @@ describe('StudentAccessResolver', () => {
       institutionMembership: { ...membership, studentId: 'ISA002' },
     };
     const tx = {
-      $queryRaw: vi.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([{ code: 'EXT-011' }]),
       userProfile: {
         findUnique: vi
           .fn()
@@ -251,5 +251,130 @@ describe('StudentAccessResolver', () => {
         reason: 'AUTO_INTERNAL_EMAIL_ROSTER_MATCH',
       }),
     });
+  });
+
+  it('skips the second roster query for an active, already-linked internal student', async () => {
+    const authUserId = '00000000-0000-4000-8000-000000000004';
+    const profile = {
+      id: 'internal-profile',
+      email: 'internal@example.com',
+      phone: null,
+      isActive: true,
+      userRoles: [{ role: { name: 'STUDENT' } }],
+      institutionMembership: {
+        id: 'membership-id',
+        studentId: 'ISA010',
+        status: 'VERIFIED',
+        studentCategory: 'INTERNAL',
+        paymentStatus: 'NOT_REQUIRED',
+        paidAccessUntil: null,
+        trustedRecordId: 'roster-id',
+        trustedRecord: {
+          id: 'roster-id',
+          studentId: 'ISA010',
+          email: 'internal@example.com',
+          authUserId,
+          isActive: true,
+        },
+      },
+    };
+    const { service, prisma } = existingService(profile);
+
+    await expect(
+      service.resolve(authUserId, { email: 'internal@example.com' }),
+    ).resolves.toBe(profile);
+    expect(prisma.userProfile.findUnique).toHaveBeenCalledTimes(1);
+    expect(prisma.trustedInstitutionStudent.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('immediately revokes internal access when the joined trustedRecord is deactivated', async () => {
+    const authUserId = '00000000-0000-4000-8000-000000000005';
+    const membership = {
+      id: 'membership-id',
+      studentId: 'ISA011',
+      status: 'VERIFIED',
+      studentCategory: 'INTERNAL',
+      paymentStatus: 'NOT_REQUIRED',
+      paidAccessUntil: null,
+      trustedRecordId: 'roster-id',
+      trustedRecord: {
+        id: 'roster-id',
+        studentId: 'ISA011',
+        email: 'revoked@example.com',
+        authUserId,
+        isActive: false,
+      },
+    };
+    const profile = {
+      id: 'profile-id',
+      email: 'revoked@example.com',
+      phone: null,
+      isActive: true,
+      userRoles: [{ role: { name: 'STUDENT' } }],
+      institutionMembership: membership,
+    };
+    const downgraded = {
+      ...profile,
+      institutionMembership: {
+        ...membership,
+        studentId: 'EXT-011',
+        status: 'PENDING',
+        studentCategory: 'EXTERNAL',
+        paymentStatus: 'PENDING',
+        trustedRecordId: null,
+        trustedRecord: null,
+      },
+    };
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ studentCode: 'EXT-011' }]),
+      userProfile: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce(profile)
+          .mockResolvedValueOnce(downgraded),
+      },
+      trustedInstitutionStudent: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'roster-id',
+          studentId: 'ISA011',
+          authUserId,
+          isActive: false,
+        }),
+      },
+      institutionMembership: {
+        update: vi.fn().mockResolvedValue(downgraded.institutionMembership),
+      },
+      studentAccessAudit: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      userProfile: { findUnique: vi.fn().mockResolvedValue(profile) },
+      trustedInstitutionStudent: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'roster-id',
+          studentId: 'ISA011',
+          authUserId,
+          isActive: false,
+        }),
+      },
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) =>
+        callback(tx),
+      ),
+    };
+    const service = new StudentAccessResolver(prisma as never);
+
+    await expect(
+      service.resolve(authUserId, { email: 'revoked@example.com' }),
+    ).resolves.toBe(downgraded);
+    expect(tx.institutionMembership.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'membership-id' },
+        data: expect.objectContaining({
+          studentCategory: 'EXTERNAL',
+          paymentStatus: 'PENDING',
+          trustedRecordId: null,
+        }),
+      }),
+    );
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -11,12 +12,12 @@ import {
   Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { DemoOtpGate, type DemoOtpPublicStatus } from "./demo-otp-gate";
+import type { DemoOtpPublicStatus } from "./demo-otp-gate";
+
+const DemoOtpModal = dynamic(
+  () => import("./demo-otp-modal").then((m) => m.DemoOtpModal),
+  { ssr: false },
+);
 
 interface DemoTestCardProps {
   className?: string;
@@ -54,23 +55,18 @@ export function DemoTestCard({ className = "", compact = false }: DemoTestCardPr
     setModalOpen(true);
   };
 
-  const modal = (
-    <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-      <DialogContent className="sm:max-w-md rounded-3xl p-6">
-        <DialogTitle className="sr-only">
-          Demo Test Mobile Verification
-        </DialogTitle>
-        <DemoOtpGate
-          otpStatus={otpStatus}
-          onVerified={() => {
-            setModalOpen(false);
-            router.push("/demo-test");
-          }}
-          onCancel={() => setModalOpen(false)}
-        />
-      </DialogContent>
-    </Dialog>
-  );
+  const modal = modalOpen ? (
+    <DemoOtpModal
+      open={modalOpen}
+      onOpenChange={setModalOpen}
+      otpStatus={otpStatus}
+      onVerified={() => {
+        setModalOpen(false);
+        router.push("/demo-test");
+      }}
+      onCancel={() => setModalOpen(false)}
+    />
+  ) : null;
 
   if (compact) {
     return (

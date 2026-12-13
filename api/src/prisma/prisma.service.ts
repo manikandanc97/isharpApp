@@ -45,14 +45,14 @@ export function databasePoolConfig(connectionString: string): PoolConfig {
   const envMax = parsePoolEnvInt('DATABASE_POOL_MAX', process.env.DATABASE_POOL_MAX);
   const envMin = parsePoolEnvInt('DATABASE_POOL_MIN', process.env.DATABASE_POOL_MIN);
 
-  const max = envMax ?? 5;
+  const max = envMax ?? 10;
   if (max < 1 || max > MAX_SAFE_POOL_LIMIT) {
     throw new Error(
       `DATABASE_POOL_MAX must be between 1 and ${MAX_SAFE_POOL_LIMIT}, received ${max}`,
     );
   }
 
-  const min = envMin ?? 0;
+  const min = envMin ?? Math.min(2, max);
   if (min < 0 || min > max) {
     throw new Error(
       `DATABASE_POOL_MIN must be between 0 and DATABASE_POOL_MAX (${max}), received ${min}`,

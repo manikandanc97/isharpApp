@@ -1,21 +1,22 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Poppins, Noto_Sans_Tamil } from "next/font/google";
-import { SessionExpiryProvider } from "@/components/auth/session-expiry-provider";
+import { RouteScopedSessionExpiry } from "@/components/auth/route-scoped-session-expiry";
 import { ScrollToTop } from "@/components/scroll-to-top";
 import "./globals.css";
 
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-poppins",
 });
 
 const notoSansTamil = Noto_Sans_Tamil({
   subsets: ["tamil"],
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
+  preload: false,
   variable: "--font-noto-sans-tamil",
 });
 
@@ -42,8 +43,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col font-sans">
         <Suspense fallback={null}>
           <ScrollToTop />
+          <RouteScopedSessionExpiry />
         </Suspense>
-        <SessionExpiryProvider />
         {children}
       </body>
     </html>

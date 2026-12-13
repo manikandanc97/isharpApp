@@ -41,8 +41,12 @@ export function useAdminDashboard(activeSection: Section = "overview") {
   const [studentsLoaded, setStudentsLoaded] = useState(false);
   const [coursesLoaded, setCoursesLoaded] = useState(false);
 
+  const overviewLoadedRef = useRef(false);
   const studentsLoadedRef = useRef(false);
   const coursesLoadedRef = useRef(false);
+  const overviewInFlightRef = useRef<Promise<void> | null>(null);
+  const studentsInFlightRef = useRef<Promise<void> | null>(null);
+  const coursesInFlightRef = useRef<Promise<void> | null>(null);
   const activeSectionRef = useRef(activeSection);
   const requestSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -58,28 +62,69 @@ export function useAdminDashboard(activeSection: Section = "overview") {
     [router],
   );
 
-  const fetchStudentsSectionData = useCallback(async (signal?: AbortSignal) => {
+  const fetchOverviewSectionData = useCallback(async (signal?: AbortSignal) => {
+    if (overviewInFlightRef.current) return overviewInFlightRef.current;
     const seq = ++requestSeqRef.current;
-    const [userData, rosterData] = await Promise.all([
+    const promise = api<{ metrics: Metrics; recentVerifications: Membership[] }>(
+      "overview",
+      { signal },
+    )
+      .then((overviewData) => {
+        if (signal?.aborted || requestSeqRef.current !== seq) return;
+        setOverview(overviewData);
+        overviewLoadedRef.current = true;
+      })
+      .finally(() => {
+        if (overviewInFlightRef.current === promise) {
+          overviewInFlightRef.current = null;
+        }
+      });
+    overviewInFlightRef.current = promise;
+    return promise;
+  }, []);
+
+  const fetchStudentsSectionData = useCallback(async (signal?: AbortSignal) => {
+    if (studentsInFlightRef.current) return studentsInFlightRef.current;
+    const seq = ++requestSeqRef.current;
+    const promise = Promise.all([
       api<User[]>("users", { signal }),
       api<InternalStudent[]>("internal-students", { signal }),
-    ]);
-    if (signal?.aborted || requestSeqRef.current !== seq) return;
-    // Keep the UI student-only if an older API instance briefly returns a
-    // broader profile list during a rolling deployment.
-    setUsers(userData.filter(isStudentAccount));
-    setInternalStudents(rosterData);
-    studentsLoadedRef.current = true;
-    setStudentsLoaded(true);
+    ])
+      .then(([userData, rosterData]) => {
+        if (signal?.aborted || requestSeqRef.current !== seq) return;
+        // Keep the UI student-only if an older API instance briefly returns a
+        // broader profile list during a rolling deployment.
+        setUsers(userData.filter(isStudentAccount));
+        setInternalStudents(rosterData);
+        studentsLoadedRef.current = true;
+        setStudentsLoaded(true);
+      })
+      .finally(() => {
+        if (studentsInFlightRef.current === promise) {
+          studentsInFlightRef.current = null;
+        }
+      });
+    studentsInFlightRef.current = promise;
+    return promise;
   }, []);
 
   const fetchCoursesSectionData = useCallback(async (signal?: AbortSignal) => {
+    if (coursesInFlightRef.current) return coursesInFlightRef.current;
     const seq = ++requestSeqRef.current;
-    const courseData = await api<Course[]>("catalog", { signal });
-    if (signal?.aborted || requestSeqRef.current !== seq) return;
-    setCourses(courseData);
-    coursesLoadedRef.current = true;
-    setCoursesLoaded(true);
+    const promise = api<Course[]>("catalog", { signal })
+      .then((courseData) => {
+        if (signal?.aborted || requestSeqRef.current !== seq) return;
+        setCourses(courseData);
+        coursesLoadedRef.current = true;
+        setCoursesLoaded(true);
+      })
+      .finally(() => {
+        if (coursesInFlightRef.current === promise) {
+          coursesInFlightRef.current = null;
+        }
+      });
+    coursesInFlightRef.current = promise;
+    return promise;
   }, []);
 
   const loadAll = useCallback(
@@ -92,42 +137,50 @@ export function useAdminDashboard(activeSection: Section = "overview") {
       else setLoading(true);
       setError("");
       try {
-        const sessionResponse = await fetch("/api/session", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (sessionResponse.status === 401 || sessionResponse.status === 403) {
-          handleSessionExpired({ destination: "/administration" });
-          return;
-        }
-        if (!sessionResponse.ok)
-          throw new Error("Authentication service is unavailable");
-        const currentSession =
-          (await sessionResponse.json()) as AuthenticatedSession;
-        if (!hasRequiredRole(currentSession.roles, "ADMIN")) {
-          handleSessionExpired({ destination: "/administration" });
-          return;
-        }
-        if (controller.signal.aborted) return;
-        setSession(currentSession);
+        const currentSection = activeSectionRef.current;
+        const tasks: Promise<unknown>[] = [];
 
-        const tasks: Promise<unknown>[] = [
-          api<{ metrics: Metrics; recentVerifications: Membership[] }>(
-            "overview",
-            { signal: controller.signal },
-          ).then((overviewData) => {
-            if (!controller.signal.aborted) setOverview(overviewData);
-          }),
-        ];
+        const sessionTask = (async () => {
+          const sessionResponse = await fetch("/api/session", {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (sessionResponse.status === 401 || sessionResponse.status === 403) {
+            controller.abort();
+            handleSessionExpired({ destination: "/administration" });
+            return null;
+          }
+          if (!sessionResponse.ok) {
+            throw new Error("Authentication service is unavailable");
+          }
+          const currentSession =
+            (await sessionResponse.json()) as AuthenticatedSession;
+          if (!hasRequiredRole(currentSession.roles, "ADMIN")) {
+            controller.abort();
+            handleSessionExpired({ destination: "/administration" });
+            return null;
+          }
+          if (!controller.signal.aborted) {
+            setSession(currentSession);
+          }
+          return currentSession;
+        })();
+        tasks.push(sessionTask);
 
         if (
-          activeSectionRef.current === "students" ||
+          currentSection === "overview" ||
+          (quiet && overviewLoadedRef.current)
+        ) {
+          tasks.push(fetchOverviewSectionData(controller.signal));
+        }
+        if (
+          currentSection === "students" ||
           (quiet && studentsLoadedRef.current)
         ) {
           tasks.push(fetchStudentsSectionData(controller.signal));
         }
         if (
-          activeSectionRef.current === "courses" ||
+          currentSection === "courses" ||
           (quiet && coursesLoadedRef.current)
         ) {
           tasks.push(fetchCoursesSectionData(controller.signal));
@@ -135,7 +188,10 @@ export function useAdminDashboard(activeSection: Section = "overview") {
 
         await Promise.all(tasks);
       } catch (loadError) {
-        if (loadError instanceof DOMException && loadError.name === "AbortError") {
+        if (
+          controller.signal.aborted ||
+          (loadError instanceof DOMException && loadError.name === "AbortError")
+        ) {
           return;
         }
         setError(
@@ -150,7 +206,11 @@ export function useAdminDashboard(activeSection: Section = "overview") {
         }
       }
     },
-    [fetchCoursesSectionData, fetchStudentsSectionData],
+    [
+      fetchCoursesSectionData,
+      fetchOverviewSectionData,
+      fetchStudentsSectionData,
+    ],
   );
 
   useEffect(() => {
@@ -161,9 +221,24 @@ export function useAdminDashboard(activeSection: Section = "overview") {
     };
   }, [loadAll]);
 
-  // Lazy-load section-specific data when switching to students or courses
+  // Lazy-load section-specific data when switching to overview, students, or courses
   useEffect(() => {
     if (!session) return;
+    if (activeSection === "overview" && !overviewLoadedRef.current) {
+      const controller = new AbortController();
+      setSectionLoading(true);
+      void fetchOverviewSectionData(controller.signal)
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(
+            err instanceof Error ? err.message : "Unable to load overview",
+          );
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSectionLoading(false);
+        });
+      return () => controller.abort();
+    }
     if (activeSection === "students" && !studentsLoadedRef.current) {
       const controller = new AbortController();
       setSectionLoading(true);
@@ -195,7 +270,13 @@ export function useAdminDashboard(activeSection: Section = "overview") {
       return () => controller.abort();
     }
     setSectionLoading(false);
-  }, [activeSection, fetchCoursesSectionData, fetchStudentsSectionData, session]);
+  }, [
+    activeSection,
+    fetchCoursesSectionData,
+    fetchOverviewSectionData,
+    fetchStudentsSectionData,
+    session,
+  ]);
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
@@ -219,7 +300,14 @@ export function useAdminDashboard(activeSection: Section = "overview") {
     }
   }
 
-  const pendingNotificationCount = overview?.metrics.pendingVerifications ?? 0;
+  const pendingNotificationCount = useMemo(() => {
+    if (overview) return overview.metrics.pendingVerifications;
+    return users.filter(
+      (user) =>
+        user.institutionMembership?.status === "PENDING" &&
+        user.institutionMembership?.studentCategory === "INTERNAL",
+    ).length;
+  }, [overview, users]);
   const recentPendingVerifications = useMemo(
     () =>
       overview?.recentVerifications

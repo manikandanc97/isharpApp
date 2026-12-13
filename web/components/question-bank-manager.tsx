@@ -79,6 +79,12 @@ export function QuestionBankManager() {
     showingExamples,
     libraryQuestions,
     visible,
+    serverPage,
+    setServerPage,
+    serverTotal,
+    serverTotalPages,
+    pageLimit,
+    fetchAllMatchingQuestions,
   } = useQuestionBank();
 
   const [exportBusy, setExportBusy] = useState(false);
@@ -87,7 +93,7 @@ export function QuestionBankManager() {
     if (exportBusy) return;
     setExportBusy(true);
     try {
-      const toExport = visible.length > 0 ? visible : questions;
+      const toExport = await fetchAllMatchingQuestions();
       await exportQuestionsToExcel(
         toExport,
         `isharp-neet-questions-export-${Date.now()}.xlsx`
@@ -110,8 +116,12 @@ export function QuestionBankManager() {
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_16px_45px_-36px_rgba(15,23,42,0.45)]">
       <QuestionBankHeader
-        questionsCount={questions.length}
-        selectedCount={visible.length}
+        questionsCount={
+          subjectCounts.PHYSICS +
+          subjectCounts.CHEMISTRY +
+          subjectCounts.BIOLOGY || questions.length
+        }
+        selectedCount={serverTotal || visible.length}
         onCreateQuestion={createQuestion}
         onOpenImport={() => {
           setImportOpen(true);
@@ -227,6 +237,14 @@ export function QuestionBankManager() {
               setTypeFilter("ALL");
               setLanguageFilter("ALL");
             }}
+            serverPagination={{
+              page: serverPage,
+              total: serverTotal,
+              totalPages: serverTotalPages,
+              limit: pageLimit,
+              onPageChange: setServerPage,
+            }}
+            onFetchAllForExport={fetchAllMatchingQuestions}
           />
         </Stack>
       </div>

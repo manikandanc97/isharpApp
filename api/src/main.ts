@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { json, urlencoded } from 'express';
+import compression from 'compression';
+import { json, urlencoded, type Request, type Response } from 'express';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { SanitizeBodyPipe } from './common/pipes/sanitize-body.pipe.js';
@@ -18,6 +19,24 @@ async function bootstrap() {
   }
   app.use(json({ limit: '5mb' }));
   app.use(urlencoded({ extended: true, limit: '5mb' }));
+  app.use(
+    compression({
+      threshold: 1024,
+      filter: (req: Request, res: Response) => {
+        if (req.headers['x-no-compression']) {
+          return false;
+        }
+        // Avoid compressing sensitive auth/session payloads (BREACH mitigation)
+        if (
+          req.path.startsWith('/api/auth') ||
+          req.path.startsWith('/api/session')
+        ) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    }),
+  );
   app.use((_req: unknown, res: { setHeader: (name: string, value: string) => void; removeHeader?: (name: string) => void }, next: () => void) => {
     res.removeHeader?.('X-Powered-By');
     res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -3,6 +3,7 @@ import {
   buildQuestionMediaProxyUrl,
 } from '../../question-bank/question-media-path.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { getStudentCatalogCacheVersion } from './student-catalog-cache.util.js';
 import { StudentTestQueryService } from './student-test-query.service.js';
 
 @Injectable()
@@ -16,13 +17,17 @@ export class StudentDashboardService {
       seriesList: unknown[];
     };
     expiresAt: number;
+    version: number;
   } | null = null;
-  private sharedCatalogInFlight: Promise<{
-    courses: unknown[];
-    recentQuestions: unknown[];
-    summary: [number, number, number, number];
-    seriesList: unknown[];
-  }> | null = null;
+  private sharedCatalogInFlight: {
+    version: number;
+    promise: Promise<{
+      courses: unknown[];
+      recentQuestions: unknown[];
+      summary: [number, number, number, number];
+      seriesList: unknown[];
+    }>;
+  } | null = null;
   private readonly SHARED_CATALOG_TTL_MS = 15_000;
 
   constructor(
@@ -34,11 +39,16 @@ export class StudentDashboardService {
 
   private async getSharedCatalog(now: Date) {
     const nowMs = Date.now();
-    if (this.sharedCatalogCache && this.sharedCatalogCache.expiresAt > nowMs) {
+    const version = getStudentCatalogCacheVersion();
+    if (
+      this.sharedCatalogCache &&
+      this.sharedCatalogCache.version === version &&
+      this.sharedCatalogCache.expiresAt > nowMs
+    ) {
       return this.sharedCatalogCache.data;
     }
-    if (this.sharedCatalogInFlight) {
-      return this.sharedCatalogInFlight;
+    if (this.sharedCatalogInFlight && this.sharedCatalogInFlight.version === version) {
+      return this.sharedCatalogInFlight.promise;
     }
 
     const promise = (async () => {
@@ -159,18 +169,21 @@ export class StudentDashboardService {
       ]);
 
       const data = { courses, recentQuestions, summary, seriesList };
-      this.sharedCatalogCache = {
-        data,
-        expiresAt: Date.now() + this.SHARED_CATALOG_TTL_MS,
-      };
+      if (getStudentCatalogCacheVersion() === version) {
+        this.sharedCatalogCache = {
+          data,
+          expiresAt: Date.now() + this.SHARED_CATALOG_TTL_MS,
+          version,
+        };
+      }
       return data;
     })().finally(() => {
-      if (this.sharedCatalogInFlight === promise) {
+      if (this.sharedCatalogInFlight?.promise === promise) {
         this.sharedCatalogInFlight = null;
       }
     });
 
-    this.sharedCatalogInFlight = promise;
+    this.sharedCatalogInFlight = { version, promise };
     return promise;
   }
 

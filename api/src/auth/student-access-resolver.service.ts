@@ -70,9 +70,29 @@ export class StudentAccessResolver {
         return existing;
 
       if (isStudent && existing.email) {
+        const targetEmail = email ?? existing.email;
+        const membership = existing.institutionMembership;
+        const contactNeedsUpdate = Boolean(phone && !existing.phone);
+        const linkedRoster = membership?.trustedRecord;
+
+        // When the membership is already linked to an active trusted roster row
+        // matching the current email, studentId, and authUserId, Query 1 has
+        // already verified the roster state without a second DB roundtrip.
+        if (
+          !contactNeedsUpdate &&
+          membership?.studentCategory === StudentCategory.INTERNAL &&
+          linkedRoster?.isActive === true &&
+          linkedRoster.id === membership.trustedRecordId &&
+          linkedRoster.studentId === membership.studentId &&
+          linkedRoster.email === targetEmail &&
+          linkedRoster.authUserId === authUserId
+        ) {
+          return existing;
+        }
+
         const roster = await withTransientDbRetry(() =>
           this.prisma.trustedInstitutionStudent.findUnique({
-            where: { email: email ?? existing.email! },
+            where: { email: targetEmail },
             select: {
               id: true,
               studentId: true,
@@ -88,7 +108,6 @@ export class StudentAccessResolver {
         const internal =
           roster?.isActive === true &&
           (!roster.authUserId || roster.authUserId === authUserId);
-        const membership = existing.institutionMembership;
         const accessChanged =
           !membership ||
           (internal &&
@@ -98,7 +117,6 @@ export class StudentAccessResolver {
           (!internal &&
             membership.studentCategory === StudentCategory.INTERNAL);
         const rosterNeedsLink = internal && !roster.authUserId;
-        const contactNeedsUpdate = Boolean(phone && !existing.phone);
         if (!accessChanged && !rosterNeedsLink && !contactNeedsUpdate)
           return existing;
       }

@@ -140,6 +140,10 @@ export function StudentDppTab({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const mutationSeqRef = useRef<Record<string, number>>({});
   const lastSyncedKeyRef = useRef<string | null>(null);
+  const inFlightSyncRef = useRef<{
+    key: string;
+    promise: Promise<void>;
+  } | null>(null);
 
   const questionIds = useMemo(
     () => data.recentQuestions.map((q) => q.id),
@@ -165,6 +169,13 @@ export function StudentDppTab({
       setPracticedMap(nextPracticed);
       setBookmarkedMap(nextBookmarked);
     };
+
+    if (inFlightSyncRef.current?.key === syncKey) {
+      void inFlightSyncRef.current.promise;
+      return () => {
+        active = false;
+      };
+    }
 
     const syncFromServer = async () => {
       try {
@@ -249,7 +260,12 @@ export function StudentDppTab({
       }
     };
 
-    void syncFromServer();
+    const syncPromise = syncFromServer().finally(() => {
+      if (inFlightSyncRef.current?.promise === syncPromise) {
+        inFlightSyncRef.current = null;
+      }
+    });
+    inFlightSyncRef.current = { key: syncKey, promise: syncPromise };
 
     return () => {
       active = false;

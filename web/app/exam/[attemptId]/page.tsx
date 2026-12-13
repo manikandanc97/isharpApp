@@ -51,6 +51,11 @@ export default function ExamAttemptPage() {
           data.resultsWithheld ||
           data.score !== undefined
         ) {
+          if (data.result) {
+            setResult(data.result);
+            setLoading(false);
+            return;
+          }
           const resultRes = await fetch(`/api/exam/attempts/${attemptId}/result`);
           const resultData = await resultRes.json();
           if (isMounted) {

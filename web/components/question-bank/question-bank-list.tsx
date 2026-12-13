@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Download } from "lucide-react";
 import { Stack } from "@/components/layout/layout-primitives";
@@ -50,6 +50,14 @@ interface QuestionBankListProps {
   onCreateQuestion?: () => void;
   onOpenImport?: () => void;
   onClearFilters?: () => void;
+  serverPagination?: {
+    page: number;
+    total: number;
+    totalPages: number;
+    limit: number;
+    onPageChange: (page: number) => void;
+  };
+  onFetchAllForExport?: () => Promise<Question[]>;
 }
 
 export function QuestionBankList({
@@ -75,6 +83,8 @@ export function QuestionBankList({
   onCreateQuestion,
   onOpenImport,
   onClearFilters,
+  serverPagination,
+  onFetchAllForExport,
 }: QuestionBankListProps) {
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Question[] | null>(null);
@@ -88,6 +98,7 @@ export function QuestionBankList({
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const containerRef = useRef<HTMLDivElement>(null);
+  const selectedQuestionsMapRef = useRef<Map<string, Question>>(new Map());
 
   const { duplicateIds, redundantDuplicateIds } = useMemo(() => {
     const keyToIds = new Map<string, string[]>();
@@ -130,15 +141,26 @@ export function QuestionBankList({
     setPage(1);
   }
 
-  const totalItems = displayedQuestions.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const currentPage = Math.min(Math.max(1, page), totalPages);
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const totalItems = serverPagination ? serverPagination.total : displayedQuestions.length;
+  const totalPages = serverPagination
+    ? serverPagination.totalPages
+    : Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = serverPagination
+    ? serverPagination.page
+    : Math.min(Math.max(1, page), totalPages);
+  const startIndex = serverPagination
+    ? (currentPage - 1) * serverPagination.limit
+    : (currentPage - 1) * pageSize;
+  const endIndex = serverPagination
+    ? Math.min(startIndex + displayedQuestions.length, totalItems)
+    : Math.min(startIndex + pageSize, totalItems);
 
   const paginatedQuestions = useMemo(
-    () => displayedQuestions.slice(startIndex, endIndex),
-    [displayedQuestions, startIndex, endIndex],
+    () =>
+      serverPagination
+        ? displayedQuestions
+        : displayedQuestions.slice(startIndex, endIndex),
+    [serverPagination, displayedQuestions, startIndex, endIndex],
   );
 
   const {
@@ -152,18 +174,47 @@ export function QuestionBankList({
     clearSelection,
   } = useQuestionListSelection(displayedQuestions, paginatedQuestions);
 
+  useEffect(() => {
+    const selectedSet = new Set(selectedIds);
+    const nextMap = selectedQuestionsMapRef.current;
+    for (const key of Array.from(nextMap.keys())) {
+      if (!selectedSet.has(key)) nextMap.delete(key);
+    }
+    for (const q of libraryQuestions) {
+      if (selectedSet.has(q.id)) nextMap.set(q.id, q);
+    }
+  }, [libraryQuestions, selectedIds]);
+
+  const getSelectedQuestions = () => {
+    const byId = new Map(selectedQuestionsMapRef.current);
+    for (const q of libraryQuestions) {
+      byId.set(q.id, q);
+    }
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter((q): q is Question => Boolean(q));
+  };
+
   const handlePageChange = (newPage: number) => {
     const valid = Math.min(Math.max(1, newPage), totalPages);
-    setPage(valid);
+    if (serverPagination) {
+      serverPagination.onPageChange(valid);
+    } else {
+      setPage(valid);
+    }
     containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const handleExportSelected = async () => {
-    const selectedQuestions = libraryQuestions.filter((q) =>
-      selectedIds.includes(q.id),
-    );
+    const selectedQuestions = getSelectedQuestions();
+    const toExport =
+      selectedQuestions.length > 0
+        ? selectedQuestions
+        : onFetchAllForExport
+          ? await onFetchAllForExport()
+          : displayedQuestions;
     await exportQuestionsToExcel(
-      selectedQuestions.length > 0 ? selectedQuestions : displayedQuestions,
+      toExport,
       `isharp-neet-${subjectFilter.toLowerCase()}-questions.xlsx`,
     );
   };
@@ -297,11 +348,7 @@ export function QuestionBankList({
           onToggleSelectPage={toggleSelectPage}
           onToggleSelectAll={toggleSelectAll}
           onExportSelected={() => void handleExportSelected()}
-          onTriggerBulkDelete={() =>
-            setDeleteTarget(
-              libraryQuestions.filter((q) => selectedIds.includes(q.id)),
-            )
-          }
+          onTriggerBulkDelete={() => setDeleteTarget(getSelectedQuestions())}
           onClearSelection={clearSelection}
           onPageSizeChange={setPageSize}
           onLayoutModeChange={setLayoutMode}

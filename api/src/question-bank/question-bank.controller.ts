@@ -54,19 +54,26 @@ export class QuestionBankController {
     @Query('subject') subject?: string,
     @Query('difficulty') difficulty?: string,
     @Query('chapterId') chapterId?: string,
+    @Query('type') type?: string,
+    @Query('language') language?: string,
   ) {
-    const pagination =
-      page !== undefined || limit !== undefined
-        ? parsePaginationQuery(page, limit, 50, 250)
-        : undefined;
-    return this.bank.listQuestions({
+    const filter = {
       query,
-      page: pagination?.page,
-      limit: pagination?.limit,
       subjectCode: subject,
       difficulty,
       chapterId: optionalUuid(chapterId, 'chapterId'),
-    });
+      type,
+      language,
+    };
+    if (page !== undefined || limit !== undefined) {
+      const pagination = parsePaginationQuery(page, limit, 50, 250);
+      return this.bank.listQuestionsPaginated({
+        ...filter,
+        page: pagination.page,
+        limit: pagination.limit,
+      });
+    }
+    return this.bank.listQuestions(filter);
   }
   @Post('questions')
   async createQuestion(

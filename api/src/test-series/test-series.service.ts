@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { invalidateStudentCatalogCache } from '../student-portal/services/student-catalog-cache.util.js';
 import type {
   CreateAssessmentTestDto,
   CreateCategoryDto,
@@ -65,20 +66,28 @@ export class TestSeriesService {
       seriesCrud ?? new TestSeriesCrudService(prisma, this.categories);
   }
 
+  private async withCatalogInvalidation<T>(op: Promise<T>): Promise<T> {
+    const result = await op;
+    invalidateStudentCatalogCache();
+    return result;
+  }
+
   getCategories() {
     return this.categories.getCategories();
   }
 
   createCategory(dto: CreateCategoryDto) {
-    return this.categories.createCategory(dto);
+    return this.withCatalogInvalidation(this.categories.createCategory(dto));
   }
 
   updateCategory(id: string, dto: UpdateCategoryDto) {
-    return this.categories.updateCategory(id, dto);
+    return this.withCatalogInvalidation(this.categories.updateCategory(id, dto));
   }
 
   deleteCategory(id: string, moveToCategoryId?: string) {
-    return this.categories.deleteCategory(id, moveToCategoryId);
+    return this.withCatalogInvalidation(
+      this.categories.deleteCategory(id, moveToCategoryId),
+    );
   }
 
   getExamConfiguration() {
@@ -97,11 +106,15 @@ export class TestSeriesService {
   }
 
   createStandaloneTest(profileId: string | null, dto: CreateStandaloneTestDto) {
-    return this.assessmentTests.createStandaloneTest(profileId, dto);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.createStandaloneTest(profileId, dto),
+    );
   }
 
   updateStandaloneTest(testId: string, dto: UpdateStandaloneTestDto) {
-    return this.assessmentTests.updateStandaloneTest(testId, dto);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.updateStandaloneTest(testId, dto),
+    );
   }
 
   duplicateStandaloneTest(
@@ -109,11 +122,15 @@ export class TestSeriesService {
     testId: string,
     dto?: DuplicateTestDto,
   ) {
-    return this.assessmentTests.duplicateStandaloneTest(profileId, testId, dto);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.duplicateStandaloneTest(profileId, testId, dto),
+    );
   }
 
   deleteStandaloneTest(testId: string) {
-    return this.assessmentTests.deleteStandaloneTest(testId);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.deleteStandaloneTest(testId),
+    );
   }
 
   createTest(
@@ -121,7 +138,9 @@ export class TestSeriesService {
     seriesId: string,
     dto: CreateAssessmentTestDto,
   ) {
-    return this.assessmentTests.createTest(profileId, seriesId, dto);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.createTest(profileId, seriesId, dto),
+    );
   }
 
   getTestById(testId: string) {
@@ -129,11 +148,15 @@ export class TestSeriesService {
   }
 
   updateTest(testId: string, dto: UpdateAssessmentTestDto) {
-    return this.assessmentTests.updateTest(testId, dto);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.updateTest(testId, dto),
+    );
   }
 
   deleteTest(testId: string) {
-    return this.assessmentTests.deleteStandaloneTest(testId);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.deleteStandaloneTest(testId),
+    );
   }
 
   duplicateTest(
@@ -141,19 +164,27 @@ export class TestSeriesService {
     testId: string,
     dto?: DuplicateTestDto,
   ) {
-    return this.assessmentTests.duplicateStandaloneTest(profileId, testId, dto);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.duplicateStandaloneTest(profileId, testId, dto),
+    );
   }
 
   reorderTests(seriesId: string, orderedTestIds: string[]) {
-    return this.assessmentTests.reorderTests(seriesId, orderedTestIds);
+    return this.withCatalogInvalidation(
+      this.assessmentTests.reorderTests(seriesId, orderedTestIds),
+    );
   }
 
   setTestQuestions(testId: string, dto: SetTestQuestionsDto) {
-    return this.questionAssignment.setTestQuestions(testId, dto);
+    return this.withCatalogInvalidation(
+      this.questionAssignment.setTestQuestions(testId, dto),
+    );
   }
 
   setTestBlueprint(testId: string, dto: SetTestBlueprintDto) {
-    return this.questionAssignment.setTestBlueprint(testId, dto);
+    return this.withCatalogInvalidation(
+      this.questionAssignment.setTestBlueprint(testId, dto),
+    );
   }
 
   listSeries(filters: {
@@ -170,18 +201,24 @@ export class TestSeriesService {
   }
 
   createSeries(profileId: string | null, dto: CreateTestSeriesDto) {
-    return this.seriesCrud.createSeries(profileId, dto);
+    return this.withCatalogInvalidation(
+      this.seriesCrud.createSeries(profileId, dto),
+    );
   }
 
   updateSeries(id: string, dto: UpdateTestSeriesDto) {
-    return this.seriesCrud.updateSeries(id, dto);
+    return this.withCatalogInvalidation(
+      this.seriesCrud.updateSeries(id, dto),
+    );
   }
 
   deleteSeries(id: string) {
-    return this.seriesCrud.deleteSeries(id);
+    return this.withCatalogInvalidation(this.seriesCrud.deleteSeries(id));
   }
 
   duplicateSeries(profileId: string | null, id: string) {
-    return this.seriesCrud.duplicateSeries(profileId, id);
+    return this.withCatalogInvalidation(
+      this.seriesCrud.duplicateSeries(profileId, id),
+    );
   }
 }

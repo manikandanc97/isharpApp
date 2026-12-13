@@ -17,6 +17,15 @@ export const studentProfileSelect = {
       paymentStatus: true,
       paidAccessUntil: true,
       trustedRecordId: true,
+      trustedRecord: {
+        select: {
+          id: true,
+          studentId: true,
+          email: true,
+          authUserId: true,
+          isActive: true,
+        },
+      },
     },
   },
 } as const;

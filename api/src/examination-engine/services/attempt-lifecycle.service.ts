@@ -394,8 +394,66 @@ export class AttemptLifecycleService {
     });
   }
 
+  private async tryGetAttemptResult(profileId: string, attemptId: string) {
+    try {
+      return await this.submission.getAttemptResult(profileId, attemptId);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'NotFoundException') {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
   async getAttempt(profileId: string | null, attemptId: string) {
     assertStudentProfileId(profileId, 'Student profile required');
+
+    const meta = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      select: {
+        id: true,
+        studentProfileId: true,
+        assessmentTestId: true,
+        status: true,
+        expiresAt: true,
+      },
+    });
+
+    assertAttemptOwnership(meta, profileId);
+
+    if (meta.status !== TestAttemptStatus.IN_PROGRESS) {
+      const result = await this.tryGetAttemptResult(profileId, meta.id);
+      return result !== undefined
+        ? {
+            attemptId: meta.id,
+            testId: meta.assessmentTestId,
+            status: meta.status,
+            result,
+          }
+        : {
+            attemptId: meta.id,
+            testId: meta.assessmentTestId,
+            status: meta.status,
+          };
+    }
+
+    const now = new Date();
+    if (meta.expiresAt < now) {
+      await this.submission.autoSubmitExpiredAttempt(meta.id);
+      const result = await this.tryGetAttemptResult(profileId, meta.id);
+      return result !== undefined
+        ? {
+            attemptId: meta.id,
+            testId: meta.assessmentTestId,
+            status: TestAttemptStatus.EVALUATED,
+            result,
+          }
+        : {
+            attemptId: meta.id,
+            testId: meta.assessmentTestId,
+            status: TestAttemptStatus.EVALUATED,
+          };
+    }
 
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
@@ -419,24 +477,6 @@ export class AttemptLifecycleService {
     });
 
     assertAttemptOwnership(attempt, profileId);
-
-    if (attempt.status !== TestAttemptStatus.IN_PROGRESS) {
-      return {
-        attemptId: attempt.id,
-        testId: attempt.assessmentTestId,
-        status: attempt.status,
-      };
-    }
-
-    const now = new Date();
-    if (attempt.expiresAt < now) {
-      await this.submission.autoSubmitExpiredAttempt(attempt.id);
-      return {
-        attemptId: attempt.id,
-        testId: attempt.assessmentTestId,
-        status: TestAttemptStatus.EVALUATED,
-      };
-    }
 
     return formatSanitizedAttempt(attempt, attempt.assessmentTest);
   }

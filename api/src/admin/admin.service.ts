@@ -15,6 +15,7 @@ import {
   type AuditRequestContext,
 } from '../audit-logs/audit-log.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { invalidateStudentCatalogCache } from '../student-portal/services/student-catalog-cache.util.js';
 import {
   convertExternalStudentRecord,
   listMembershipsRecords,
@@ -98,6 +99,7 @@ export class AdminService {
 
   invalidateOverviewCache() {
     this.overviewCache = null;
+    invalidateStudentCatalogCache();
   }
 
   async overview() {
