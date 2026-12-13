@@ -119,7 +119,7 @@ export function RolesSkeleton() {
 
 export function SettingsSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="space-y-1.5">
           <Skeleton className="h-3 w-36 bg-blue-100/80" />
@@ -129,9 +129,9 @@ export function SettingsSkeleton() {
         <Skeleton className="h-9 w-36 rounded-full bg-brand-red/30" />
       </div>
 
-      {/* Academy Identity & Branding */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <Skeleton className="h-5 w-64" />
+      {/* Academy Branding & Contact */}
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <Skeleton className="h-5 w-52" />
         <div className="grid gap-4 sm:grid-cols-2">
           {skeletonItems(4).map((i) => (
             <div key={i} className="space-y-1.5">
@@ -142,12 +142,9 @@ export function SettingsSkeleton() {
         </div>
       </section>
 
-      {/* CBT Examination Engine & Marking Defaults */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="space-y-1.5">
-          <Skeleton className="h-5 w-72 max-w-full" />
-          <Skeleton className="h-3 w-80 max-w-full" />
-        </div>
+      {/* Examination & Marking Defaults */}
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <Skeleton className="h-5 w-60 max-w-full" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {skeletonItems(4).map((i) => (
             <div key={i} className="space-y-1.5">
@@ -159,7 +156,7 @@ export function SettingsSkeleton() {
       </section>
 
       {/* Result Release Policy */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
         <Skeleton className="h-5 w-48" />
         <div className="grid gap-3 sm:grid-cols-3">
           {skeletonItems(3).map((i) => (
