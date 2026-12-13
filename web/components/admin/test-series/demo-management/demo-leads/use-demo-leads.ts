@@ -58,7 +58,7 @@ export function useDemoLeads({ onNotice, onError }: UseDemoLeadsOptions) {
     try {
       const params = new URLSearchParams({
         page: String(page),
-        limit: "20",
+        limit: "10",
       });
       if (debouncedQuery.trim()) params.set("query", debouncedQuery.trim());
       if (followUpFilter !== "ALL") {

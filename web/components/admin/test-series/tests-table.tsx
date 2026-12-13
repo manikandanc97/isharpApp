@@ -54,7 +54,6 @@ export function TestsTable({
   statusFilter,
   onStatusFilterChange,
   page,
-  totalPages,
   totalCount,
   onPageChange,
   onRetry,
@@ -250,7 +249,7 @@ export function TestsTable({
         <div className="border-t border-slate-100 bg-surface-soft px-4 py-2.5">
           <TablePagination
             page={page}
-            pageSize={Math.max(1, Math.ceil(totalCount / Math.max(1, totalPages)))}
+            pageSize={10}
             totalItems={totalCount}
             onPageChange={onPageChange}
             unitLabel="tests"

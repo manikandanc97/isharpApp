@@ -24,7 +24,7 @@ type AuditPrismaDelegate = {
   adminAuditLog: PrismaService['adminAuditLog'];
 };
 
-const ALLOWED_PAGE_SIZES = new Set([25, 50, 100]);
+const ALLOWED_PAGE_SIZES = new Set([10, 25, 50, 100]);
 const EXPORT_BATCH_SIZE = 500;
 const EXPORT_MAX_ROWS = 5000;
 
@@ -196,8 +196,8 @@ export class AuditLogService {
 
   async list(filters: AuditLogQueryFilters) {
     const page = Math.max(1, Number.isFinite(filters.page) ? Number(filters.page) : 1);
-    const rawLimit = Number.isFinite(filters.limit) ? Number(filters.limit) : 25;
-    const limit = ALLOWED_PAGE_SIZES.has(rawLimit) ? rawLimit : 25;
+    const rawLimit = Number.isFinite(filters.limit) ? Number(filters.limit) : 10;
+    const limit = ALLOWED_PAGE_SIZES.has(rawLimit) ? rawLimit : 10;
     const skip = (page - 1) * limit;
 
     const where = this.buildWhereClause(filters);

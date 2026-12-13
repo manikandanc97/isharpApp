@@ -217,7 +217,7 @@ export function DemoLeadsTable({
         <div className="border-t border-slate-200 bg-surface-soft px-4 py-3">
           <TablePagination
             page={page}
-            pageSize={Math.max(1, Math.ceil(total / Math.max(1, totalPages)))}
+            pageSize={10}
             totalItems={total}
             onPageChange={onPageChange}
             unitLabel="leads"

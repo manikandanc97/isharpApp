@@ -58,7 +58,7 @@ export function useAuditLogs({ onNotice, onError }: UseAuditLogsOptions) {
   const [items, setItems] = useState<AuditLogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState<25 | 50 | 100>(25);
+  const [limit, setLimit] = useState<10 | 25 | 50 | 100>(10);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

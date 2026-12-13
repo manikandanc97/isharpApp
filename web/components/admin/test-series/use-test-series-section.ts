@@ -137,7 +137,7 @@ export function useTestSeriesSection({
       const params = new URLSearchParams({
         categoryId: selectedCategoryId,
         page: String(page),
-        limit: "15",
+        limit: "10",
       });
       if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
       if (subjectFilter !== "ALL") params.set("subjectCode", subjectFilter);

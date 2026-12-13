@@ -14,7 +14,7 @@ interface AuditLogsTableProps {
   items: AuditLogItem[];
   total: number;
   page: number;
-  limit: 25 | 50 | 100;
+  limit: 10 | 25 | 50 | 100;
   refreshing: boolean;
   loadError: string | null;
   unauthorized: boolean;
@@ -22,7 +22,7 @@ interface AuditLogsTableProps {
   onRetry: () => void;
   onOpenDetails: (item: AuditLogItem) => void;
   onPageChange: (page: number) => void;
-  onLimitChange: (limit: 25 | 50 | 100) => void;
+  onLimitChange: (limit: 10 | 25 | 50 | 100) => void;
 }
 
 export function AuditLogsTable({
@@ -150,9 +150,9 @@ export function AuditLogsTable({
         pageSize={limit}
         totalItems={total}
         onPageChange={onPageChange}
-        pageSizeOptions={[25, 50, 100]}
+        pageSizeOptions={[10, 25, 50, 100]}
         onPageSizeChange={(nextLimit) =>
-          onLimitChange(nextLimit as 25 | 50 | 100)
+          onLimitChange(nextLimit as 10 | 25 | 50 | 100)
         }
         unitLabel="records"
         disabled={refreshing}
